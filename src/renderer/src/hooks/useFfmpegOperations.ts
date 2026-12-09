@@ -127,6 +127,20 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     return shouldSkip;
   }, [enableOverwriteOutput]);
 
+  // Cut: as in Morphit, an existing file is never replaced (unless "Overwrite existing files" is on):
+  // the new one gets a number, "Clip 2.mp4", "Clip 3.mp4"…
+  const getFreeOutPath = useCallback(async (path: string) => {
+    if (enableOverwriteOutput || !(await mainApi.pathExists(path))) return path;
+    const ext = extname(path);
+    const base = path.slice(0, path.length - ext.length);
+    for (let n = 2; n < 10000; n += 1) {
+      const candidate = `${base} ${n}${ext}`;
+      // eslint-disable-next-line no-await-in-loop
+      if (!(await mainApi.pathExists(candidate))) return candidate;
+    }
+    return path;
+  }, [enableOverwriteOutput]);
+
   const getOutputPlaybackRateArgs = useCallback(() => (outputPlaybackRate !== 1 ? ['-itsscale', String(1 / outputPlaybackRate)] : []), [outputPlaybackRate]);
 
   const concatFiles = useCallback(async ({ paths, outDir, outPath, metadataFromPath, includeAllStreams, streams, outFormat, ffmpegExperimental, onProgress = () => undefined, preserveMovData, movFastStart, chapters, preserveMetadataOnMerge, videoTimebase }: {
@@ -623,7 +637,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
       const onProgress = (progress: number) => onSingleProgress(i, progress / 2);
       const onConcatProgress = (progress: number) => onSingleProgress(i, (1 + progress) / 2);
 
-      const finalOutPath = join(outputDir, cutFileNames[i]!);
+      const finalOutPath = await getFreeOutPath(join(outputDir, cutFileNames[i]!));
 
       if (await shouldSkipExistingFile(finalOutPath)) return { path: finalOutPath, created: false };
 
@@ -745,9 +759,9 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     } finally {
       if (chaptersPath) await tryDeleteFiles([chaptersPath]);
     }
-  }, [shouldSkipExistingFile, isEncoding, filePath, lossyMode, losslessCutSingle, cutEncodeSmartPart, encCustomBitrate, concatFiles, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
+  }, [shouldSkipExistingFile, getFreeOutPath, isEncoding, filePath, lossyMode, losslessCutSingle, cutEncodeSmartPart, encCustomBitrate, concatFiles, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
 
-  const concatCutSegments = useCallback(async ({ customOutDir, outFormat, segmentPaths, ffmpegExperimental, onProgress, preserveMovData, movFastStart, chapterNames, preserveMetadataOnMerge, mergedOutFilePath }: {
+  const concatCutSegments = useCallback(async ({ customOutDir, outFormat, segmentPaths, ffmpegExperimental, onProgress, preserveMovData, movFastStart, chapterNames, preserveMetadataOnMerge, mergedOutFilePath: mergedOutFilePathIn }: {
     customOutDir: string | undefined,
     outFormat: string | undefined,
     segmentPaths: string[],
@@ -758,10 +772,11 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     chapterNames: (string | undefined)[] | undefined,
     preserveMetadataOnMerge: boolean,
     mergedOutFilePath: string,
-  }) => {
+  }): Promise<string | undefined> => {
     const outDir = getOutDir(customOutDir, filePath);
 
-    if (await shouldSkipExistingFile(mergedOutFilePath)) return;
+    const mergedOutFilePath = await getFreeOutPath(mergedOutFilePathIn);
+    if (await shouldSkipExistingFile(mergedOutFilePath)) return undefined;
 
     const chapters = await createChaptersFromSegments({ paths: segmentPaths, defaultChapterNames: chapterNames });
 
@@ -770,7 +785,8 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     // need to re-read streams because may have changed
     const { streams } = await readFileFfprobeMeta(metadataFromPath);
     await concatFiles({ paths: segmentPaths, outDir, outPath: mergedOutFilePath, metadataFromPath, outFormat, includeAllStreams: true, streams, ffmpegExperimental, onProgress, preserveMovData, movFastStart, chapters, preserveMetadataOnMerge });
-  }, [concatFiles, filePath, shouldSkipExistingFile]);
+    return mergedOutFilePath;
+  }, [concatFiles, filePath, getFreeOutPath, shouldSkipExistingFile]);
 
   // This is just used to load something into the player with correct duration,
   // so that the user can seek and then we render frames using ffmpeg & MediaSource

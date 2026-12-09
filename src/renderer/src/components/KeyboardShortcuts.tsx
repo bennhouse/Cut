@@ -1,7 +1,7 @@
 import type { ReactNode, SetStateAction, Dispatch } from 'react';
 import { memo, Fragment, useEffect, useMemo, useCallback, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaMouse, FaPlus, FaStepForward, FaStepBackward, FaUndo, FaTrash, FaSave, FaHammer } from '../icons';
+import { FaMouse, FaPlus, FaUndo, FaTrash, FaSave, FaHammer } from '../icons';
 import groupBy from 'lodash/groupBy';
 import orderBy from 'lodash/orderBy';
 import uniq from 'lodash/uniq';
@@ -184,6 +184,9 @@ const KeyboardShortcuts = memo(({
       toggleLastCommands: {
         name: t('Last ffmpeg commands'),
       },
+      toggleProxy: {
+        name: t('Show the proxy or the original'),
+      },
       toggleKeyboardShortcuts: {
         name: t('Keyboard & mouse shortcuts'),
       },
@@ -320,12 +323,12 @@ const KeyboardShortcuts = memo(({
       jumpCutStart: {
         name: t('Jump to current segment\'s start time'),
         category: seekingCategory,
-        before: <SegmentCutpointButton currentCutSeg={currentCutSeg} side="start" Icon={FaStepBackward} style={{ verticalAlign: 'middle', marginRight: 5 }} />,
+        before: <SegmentCutpointButton currentCutSeg={currentCutSeg} side="start" style={{ verticalAlign: 'middle', marginRight: 5 }} />,
       },
       jumpCutEnd: {
         name: t('Jump to current segment\'s end time'),
         category: seekingCategory,
-        before: <SegmentCutpointButton currentCutSeg={currentCutSeg} side="end" Icon={FaStepForward} style={{ verticalAlign: 'middle', marginRight: 5 }} />,
+        before: <SegmentCutpointButton currentCutSeg={currentCutSeg} side="end" style={{ verticalAlign: 'middle', marginRight: 5 }} />,
       },
       jumpTimelineStart: {
         name: t('Jump to start of video'),

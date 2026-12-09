@@ -1,8 +1,9 @@
 import type { SetStateAction, Dispatch, MouseEventHandler, CSSProperties } from 'react';
 import { memo, useMemo, useRef, useCallback, useState, useEffect } from 'react';
-import { FaYinYang, FaSave, FaPlus, FaMinus, FaTag, FaSortNumericDown, FaRegCheckCircle, FaRegCircle, FaTimes } from './icons';
+import { FaYinYang, FaSave, FaPlus, FaMinus, FaTag, FaSortNumericDown, FaRegCheckCircle, FaTimes, SfCheckmarkCircleFill, SfCircle } from './icons';
 import { AiOutlineSplitCells } from './icons';
 import { motion } from 'motion/react';
+import type { Transition } from 'motion/react';
 import { useTranslation, Trans } from 'react-i18next';
 import type { DragEndEvent, DragStartEvent, UniqueIdentifier } from '@dnd-kit/core';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragOverlay } from '@dnd-kit/core';
@@ -16,8 +17,6 @@ import prettyBytes from 'pretty-bytes';
 import useContextMenu from './hooks/useContextMenu';
 import useUserSettings from './hooks/useUserSettings';
 import useActionTitle from './hooks/useActionTitle';
-import { saveColor, controlsBackground, primaryTextColor, darkModeTransition } from './colors';
-import { useSegColors } from './contexts';
 import { getSegmentTags } from './segments';
 import TagEditor, { cancelTagEditOnEscape } from './components/TagEditor';
 import type { ContextMenuTemplate, DefiniteSegmentBase, FormatTimecode, GetFrameCount, InverseCutSegment, SegmentBase, SegmentTags, StateSegment } from './types';
@@ -26,13 +25,22 @@ import * as Dialog from './components/Dialog';
 import { DialogButton } from './components/Button';
 import getSwal from './swal';
 
+// SwiftUI's .smooth(duration: 0.3), as Grabit's queue: a spring with no bounce
+const sidebarTransition: Transition = { type: 'spring', bounce: 0, duration: 0.3 };
 
-// Cut: plain glyph buttons of one size (15px symbol in a 25px square), like a macOS list footer
-const buttonBaseStyle: CSSProperties = {
-  margin: '0 2px', padding: 5, fontSize: 15, color: 'var(--gray-12)', userSelect: 'none',
-};
 
-const disabledButtonStyle: CSSProperties = { opacity: 0.35, pointerEvents: 'none' };
+// Cut: the list footer's buttons are the transport row's: borderless 13 pt symbols in the text colour,
+// tertiary when unusable (suite.css .s-icon-button)
+function FooterButton({ Glyph, title, disabled, onClick }: { Glyph: typeof FaPlus, title: string, disabled?: boolean, onClick: () => void }) {
+  return (
+    <button type="button" className="s-icon-button s-body-symbol" title={title} aria-label={title} disabled={disabled} onClick={(e) => { e.currentTarget.blur(); onClick(); }}>
+      <Glyph size="var(--s-symbol-body)" />
+    </button>
+  );
+}
+
+// titles without LosslessCut's trailing colon ("Segments to export:" → "Segments to export")
+const headerText = <T,>(v: T): T => (typeof v === 'string' ? v.replace(/:\s*$/, '') as T : v);
 
 // eslint-disable-next-line react/display-name
 const Segment = memo(({
@@ -100,9 +108,8 @@ const Segment = memo(({
   onDuplicateSegmentClick: UseSegments['duplicateSegment'],
   getSegEstimatedSize: UseSegments['getSegEstimatedSize'],
 }) => {
-  const { invertCutSegments, darkMode } = useUserSettings();
+  const { invertCutSegments } = useUserSettings();
   const { t } = useTranslation();
-  const { getSegColor } = useSegColors();
 
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -163,21 +170,13 @@ const Segment = memo(({
       : `${formatTimecode({ seconds: seg.start })} - ${formatTimecode({ seconds: seg.end })}`
   ), [formatTimecode, seg]);
 
+  // Cut: the number column (22 pt, centred), neutral (Studio Matte: colour only where it is data): quiet,
+  // strong for the current segment, no badge. Inverted mode: the save symbol instead.
   function renderNumber() {
     if (invertCutSegments || !('segColorIndex' in seg)) {
-      return <FaSave style={{ color: saveColor, marginRight: '.2em', verticalAlign: 'middle' }} size={14} />;
+      return <FaSave size="var(--s-symbol-callout)" style={{ color: 'var(--s-tone-2)' }} />;
     }
-
-    const segColor = getSegColor(seg);
-
-    const color = segColor.desaturate(0.25).lightness(darkMode ? 35 : 55);
-    const borderColor = darkMode ? color.lighten(0.5) : color.darken(0.3);
-
-    return (
-      <b style={{ color: 'white', padding: '0 .3em', marginRight: '.3em', marginLeft: '-.23em', background: color.string(), border: `.05em solid ${isActive ? borderColor.string() : 'transparent'}`, borderRadius: '.35em', fontSize: '.7em' }}>
-        {index + 1}
-      </b>
-    );
+    return <span style={{ color: isActive ? 'var(--m-strong)' : 'var(--m-quiet)' }}>{index + 1}</span>;
   }
 
   const onDoubleClick = useCallback(() => {
@@ -185,9 +184,11 @@ const Segment = memo(({
     jumpSegStart(index);
   }, [index, invertCutSegments, jumpSegStart]);
 
-  const CheckIcon = selected ? FaRegCheckCircle : FaRegCircle;
+  // selected: the filled check (Pick's on state), not selected: an empty circle
+  const CheckIcon = selected ? SfCheckmarkCircleFill : SfCircle;
 
   const onToggleSegmentSelectedClick = useCallback<MouseEventHandler>((e) => {
+    if (e.currentTarget instanceof HTMLElement) e.currentTarget.blur();
     e.stopPropagation();
     onToggleSegmentSelected(seg);
   }, [onToggleSegmentSelected, seg]);
@@ -221,25 +222,32 @@ const Segment = memo(({
     ];
     return {
       visibility: sortable.isDragging ? 'hidden' : undefined,
-      padding: '3px 5px',
-      margin: '1px 0',
-      boxSizing: 'border-box',
-      originY: 0,
-      position: 'relative',
       transform: CSS.Transform.toString(sortable.transform),
       transition: transitions.length > 0 ? transitions.join(', ') : undefined,
-      background: 'var(--gray-1)',
-      border: `1px solid ${isActive ? 'var(--gray-10)' : 'transparent'}`,
-      borderRadius: 5,
-      opacity: !selected && !invertCutSegments ? 0.5 : undefined,
     };
-  }, [invertCutSegments, isActive, selected, sortable.isDragging, sortable.transform, sortable.transition]);
+  }, [sortable.isDragging, sortable.transform, sortable.transition]);
 
   const setRef = useCallback((node: HTMLDivElement | null) => {
     sortable.setNodeRef(node);
     ref.current = node;
   }, [sortable]);
 
+  // the row shows the essentials (times in short form, duration, size) on lines that never wrap or cut;
+  // milliseconds and frames are in the tooltip
+  // short form = the full timecode without zero hours ("00:00:14.000" → "0:14.000"), always with its fraction
+  const short = (seconds: number) => formatTimecode({ seconds }).replace(/^00:/, '').replace(/^0(\d)/, '$1');
+  const shortTimes = seg.end == null ? short(seg.start) : `${short(seg.start)} - ${short(seg.end)}`;
+  const details = duration == null ? t('Marker') : [
+    short(duration),
+    ...(estimatedSize != null ? [`~${prettyBytes(estimatedSize, { space: true, maximumFractionDigits: 1, minimumFractionDigits: 0 })}`] : []),
+  ].join(' · ');
+  const tooltip = duration == null ? timeStr : `${timeStr}\n${Math.floor(duration * 1000)} ms, ${(duration && getFrameCount(duration)) ?? '?'} ${t('frames')}`;
+  const name = 'name' in seg && seg.name ? seg.name : undefined;
+  const dim = !selected && !invertCutSegments;
+
+  // Cut: a flat row as in CD's track list: number column, the times (or the label) on one line, the
+  // details a step quieter below, the check on the right. The current segment is a neutral pill
+  // (never blue), the others shade on hover; unselected segments are dimmed, never hidden.
   return (
     <div
       ref={setRef}
@@ -247,47 +255,35 @@ const Segment = memo(({
       onClick={handleSegmentClick}
       onDoubleClick={onDoubleClick}
       style={style}
-      className="segment-list-entry"
+      className={`segment-list-entry segment-row${isActive ? ' segment-row-active' : ''}${dragging ? ' segment-row-dragging' : ''}`}
+      title={tooltip}
     >
       <div
         {...sortable.attributes}
         {...sortable.listeners}
         role="button"
         tabIndex={-1}
-        style={{ cursor, color: 'var(--gray-12)', marginBottom: duration != null ? '.1em' : undefined, display: 'flex', alignItems: 'center', height: '1em' }}
+        className="segment-row-grid"
+        style={{ cursor, opacity: dim ? 0.5 : undefined }}
         onClick={handleDraggableClick}
       >
-        {renderNumber()}
-        <span style={{ cursor, fontSize: `${Math.min(1, 26 / timeStr.length) * 0.75}em`, whiteSpace: 'nowrap' }}>{timeStr}</span>
+        <div className="segment-row-number">{renderNumber()}</div>
+        <div style={{ minWidth: 0 }}>
+          <div className="segment-row-title s-line" style={{ fontWeight: isActive ? 500 : undefined }}>{name ?? shortTimes}</div>
+          {name != null && <div className="segment-row-detail s-line">{shortTimes}</div>}
+          <div className="segment-row-detail s-line">{details}</div>
+          {Object.keys(tags).length > 0 && (
+            <div className="segment-row-tags">
+              {Object.entries(tags).map(([tagName, value]) => <span key={tagName} className="segment-row-tag">{tagName}: <b>{value}</b></span>)}
+            </div>
+          )}
+        </div>
       </div>
 
-      {'name' in seg && seg.name && <span style={{ fontSize: '.75em', color: primaryTextColor, marginRight: '.3em' }}>{seg.name}</span>}
-      {Object.entries(tags).map(([name, value]) => (
-        <span style={{ fontSize: '.7em', backgroundColor: 'var(--gray-5)', color: 'var(--gray-12)', borderRadius: '.4em', padding: '0 .2em', marginRight: '.1em' }} key={name}>{name}:<b>{value}</b></span>
-      ))}
-
-      {duration != null && (
-        <>
-          <div style={{ fontSize: '.75em' }}>
-            {t('Duration')} {formatTimecode({ seconds: duration, shorten: true })}
-          </div>
-          <div style={{ fontSize: '.75em' }}>
-            <Trans>{{ durationMsFormatted: Math.floor(duration * 1000) }} ms</Trans>
-            <span>, <Trans>{{ frameCount: (duration && getFrameCount(duration)) ?? '?' }} frames</Trans></span>
-            {estimatedSize != null && (
-              <span style={{ fontSize: '.9em' }}>
-                , ~{prettyBytes(estimatedSize, { space: false, maximumFractionDigits: 1, minimumFractionDigits: 0 })}
-              </span>
-            )}
-
-          </div>
-        </>
-      )}
-
       {!invertCutSegments && selected != null && (
-        <div style={{ position: 'absolute', right: 3, bottom: 3 }}>
-          <CheckIcon className="selected" size={20} color="var(--gray-12)" onClick={onToggleSegmentSelectedClick} />
-        </div>
+        <button type="button" className="s-icon-button segment-row-check" aria-pressed={selected} aria-label={selected ? t('Deselect segment') : t('Select segment')} title={selected ? t('Deselect segment') : t('Select segment')} onClick={onToggleSegmentSelectedClick}>
+          <CheckIcon size="var(--s-symbol-body)" />
+        </button>
       )}
     </div>
   );
@@ -378,7 +374,7 @@ function SegmentList({
   const { t } = useTranslation();
   const [draggingId, setDraggingId] = useState<UniqueIdentifier | undefined>();
 
-  const { invertCutSegments, simpleMode, springAnimation } = useUserSettings();
+  const { invertCutSegments, simpleMode, prefersReducedMotion } = useUserSettings();
   const actionTitle = useActionTitle();
 
   const segmentsTotal = useMemo(() => selectedSegments.reduce((acc, seg) => (seg.end == null ? 0 : seg.end - seg.start) + acc, 0), [selectedSegments]);
@@ -428,59 +424,29 @@ function SegmentList({
   function renderFooter() {
     return (
       <>
-        <div style={{ display: 'flex', padding: '5px 0', alignItems: 'center', justifyContent: 'center', borderBottom: '1px solid var(--gray-6)' }}>
-          <FaPlus
-            style={buttonBaseStyle}
-            role="button"
-            title={actionTitle(t('Add segment'), 'addSegment')}
-            onClick={addSegment}
-          />
+        <div style={{ display: 'flex', padding: '4px 0', gap: 2, alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 var(--s-separator)' }}>
+          <FooterButton Glyph={FaPlus} title={actionTitle(t('Add segment'), 'addSegment')} onClick={addSegment} />
 
-          <FaMinus
-            style={{ ...buttonBaseStyle, ...(cutSegments.length > 0 ? {} : disabledButtonStyle) }}
-            role="button"
-            title={actionTitle(t('Remove cutpoint from segment {{segmentNumber}}', { segmentNumber: currentSegIndex + 1 }), 'removeCurrentCutpoint')}
-            onClick={() => removeSegment(currentSegIndex)}
-          />
+          <FooterButton Glyph={FaMinus} title={actionTitle(t('Remove cutpoint from segment {{segmentNumber}}', { segmentNumber: currentSegIndex + 1 }), 'removeCurrentCutpoint')} disabled={cutSegments.length === 0} onClick={() => removeSegment(currentSegIndex)} />
 
           {!invertCutSegments && !simpleMode && (
             <>
-              <FaSortNumericDown
-                title={actionTitle(t('Change segment order'), 'reorderSegsByStartTime')}
-                role="button"
-                style={{ ...buttonBaseStyle, ...(cutSegments.length >= 2 ? {} : disabledButtonStyle) }}
-                onClick={() => onReorderSegs(currentSegIndex)}
-              />
+              <FooterButton Glyph={FaSortNumericDown} title={actionTitle(t('Change segment order'), 'reorderSegsByStartTime')} disabled={cutSegments.length < 2} onClick={() => onReorderSegs(currentSegIndex)} />
 
-              <FaTag
-                title={actionTitle(t('Label segment'), 'labelCurrentSegment')}
-                role="button"
-                style={{ ...buttonBaseStyle, ...(cutSegments.length > 0 ? {} : disabledButtonStyle) }}
-                onClick={() => onLabelSegment(currentSegIndex)}
-              />
+              <FooterButton Glyph={FaTag} title={actionTitle(t('Label segment'), 'labelCurrentSegment')} disabled={cutSegments.length === 0} onClick={() => onLabelSegment(currentSegIndex)} />
             </>
           )}
 
-          <AiOutlineSplitCells
-            title={actionTitle(t('Split segment at cursor'), 'splitCurrentSegment')}
-            role="button"
-            style={{ ...buttonBaseStyle, ...(firstSegmentAtCursor ? {} : disabledButtonStyle) }}
-            onClick={splitCurrentSegment}
-          />
+          <FooterButton Glyph={AiOutlineSplitCells} title={actionTitle(t('Split segment at cursor'), 'splitCurrentSegment')} disabled={!firstSegmentAtCursor} onClick={splitCurrentSegment} />
 
           {!invertCutSegments && (
-            <FaRegCheckCircle
-              title={actionTitle(t('Invert segment selection'), 'invertSelectedSegments')}
-              role="button"
-              style={{ ...buttonBaseStyle, ...(cutSegments.length > 0 ? {} : disabledButtonStyle) }}
-              onClick={onInvertSelectedSegments}
-            />
+            <FooterButton Glyph={FaRegCheckCircle} title={actionTitle(t('Invert segment selection'), 'invertSelectedSegments')} disabled={cutSegments.length === 0} onClick={onInvertSelectedSegments} />
           )}
         </div>
 
-        <div style={{ padding: '5px 10px', boxSizing: 'border-box', borderBottom: '1px solid var(--gray-6)', borderTop: '1px solid var(--gray-6)', display: 'flex', justifyContent: 'space-between', fontSize: '.8em' }}>
-          <div>{t('Segments total:')}</div>
-          <div>{formatTimecode({ seconds: segmentsTotal })}</div>
+        <div style={{ padding: '8px 14px', boxSizing: 'border-box', boxShadow: 'inset 0 1px 0 var(--s-separator)', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+          <div style={{ color: 'var(--s-tone-2)' }}>{headerText(t('Segments total:'))}</div>
+          <div className="s-digits" style={{ color: 'var(--cut-accent)', fontWeight: 600 }}>{formatTimecode({ seconds: segmentsTotal })}</div>
         </div>
       </>
     );
@@ -618,27 +584,26 @@ function SegmentList({
         </Dialog.Portal>
       </Dialog.Root>
 
+      {/* Cut: as Grabit's queue: the column opens and closes by its width, so the page narrows as the
+          sidebar slides in (one movement, nothing sticks out of the window); the content keeps its width */}
       <motion.div
-        style={{ width, background: controlsBackground, borderLeft: '1px solid var(--gray-7)', color: 'var(--gray-11)', transition: darkModeTransition, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-        initial={{ x: width }}
-        animate={{ x: 0 }}
-        exit={{ x: width }}
-        transition={springAnimation}
+        style={{ flexShrink: 0, overflow: 'hidden', display: 'flex', justifyContent: 'flex-start' }}
+        initial={{ width: 0 }}
+        animate={{ width }}
+        exit={{ width: 0 }}
+        transition={prefersReducedMotion ? { duration: 0 } : sidebarTransition}
       >
-        <div style={{ padding: '.2em .5em', color: 'var(--gray-12)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.2em' }} className="no-user-select">
-          <span style={{ fontSize: '.8em' }}>{getHeader()}</span>
+      <div style={{ width, flexShrink: 0, background: 'var(--s-window)', borderLeft: '1px solid var(--s-separator)', color: 'var(--s-tone)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        {/* header: title left (13 semibold), close right, a hairline below */}
+        <div style={{ padding: '6px 4px 6px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, boxShadow: 'inset 0 -1px 0 var(--s-separator)' }} className="no-user-select">
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--s-tone)' }}>{headerText(getHeader())}</span>
 
-          <FaTimes
-            title={actionTitle(t('Close sidebar'), 'toggleSegmentsList')}
-            style={{ fontSize: '1.1em', verticalAlign: 'middle', color: 'var(--gray-11)', cursor: 'pointer', padding: '.2em .3em' }}
-            role="button"
-            onClick={toggleSegmentsList}
-          />
+          <FooterButton Glyph={FaTimes} title={actionTitle(t('Close sidebar'), 'toggleSegmentsList')} onClick={toggleSegmentsList} />
         </div>
 
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd} onDragStart={handleDragStart} modifiers={[restrictToVerticalAxis]}>
           <SortableContext items={sortableList} strategy={verticalListSortingStrategy}>
-            <div ref={scrollerRef} style={{ padding: '0 .2em 0 .5em', overflowX: 'hidden', overflowY: 'scroll', flexGrow: 1 }} className="consistent-scrollbar">
+            <div ref={scrollerRef} style={{ padding: '6px 0', overflowX: 'hidden', overflowY: 'auto', flexGrow: 1 }} className="consistent-scrollbar">
               <div style={{ height: rowVirtualizer.getTotalSize(), position: 'relative', overflow: 'hidden' }}>
                 {rowVirtualizer.getVirtualItems().map((virtualRow) => {
                   const { id, seg } = sortableList[virtualRow.index]!;
@@ -672,12 +637,13 @@ function SegmentList({
         </DndContext>
 
         {isOnlyMarkers && (
-          <div style={{ padding: '1em .7em', color: 'var(--gray-11)', fontSize: '.85em' }}>
+          <div style={{ padding: '10px 14px', color: 'var(--s-tone-2)', fontSize: 11 }}>
             {t('Markers are segments without an end time and will not be exported. Convert markers to segments by setting their end time.')}
           </div>
         )}
 
         {renderFooter()}
+      </div>
       </motion.div>
     </>
   );

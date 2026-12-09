@@ -1,28 +1,18 @@
+import type { MenuItemConstructorOptions } from 'electron';
 import type { CSSProperties, ClipboardEvent, Dispatch, SubmitEvent, KeyboardEvent, SetStateAction } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { MdRotate90DegreesCcw } from './icons';
 import { useTranslation } from 'react-i18next';
-import { IoIosCamera, IoMdKey, IoMdSpeedometer } from './icons';
-import { FaYinYang, FaTrashAlt, FaStepBackward, FaStepForward, FaCaretLeft, FaCaretRight, FaPause, FaPlay, FaImages, FaKey, FaExclamationTriangle } from './icons';
-import { GiSoundWaves, FaSearch } from './icons';
+import { SfEllipsisCircle, SfFrameBack, SfFrameForward, SfKey, SfKeyFill, SfPause, SfPlay, SfThumbnails, SfThumbnailsOn, SfVideoEnd, SfVideoStart, SfWaveform, SfWaveformOn } from './icons';
 // import useTraceUpdate from 'use-trace-update';
 import invariant from 'tiny-invariant';
 
-import { primaryTextColor, primaryColor, darkModeTransition, dangerColor } from './colors';
+import { dangerColor } from './colors';
 import SegmentCutpointButton from './components/SegmentCutpointButton';
 import SetCutpointButton from './components/SetCutpointButton';
-import ExportButton from './components/ExportButton';
-import ToggleExportConfirm from './components/ToggleExportConfirm';
-import CaptureFormatButton from './components/CaptureFormatButton';
-import Select from './components/Select';
 
-import SimpleModeButton from './components/SimpleModeButton';
-import { withBlur, mirrorTransform } from './util';
-import getSwal, { errorToast } from './swal';
+import { mirrorTransform } from './util';
+import { errorToast } from './swal';
 import { UserFacingError } from '../errors';
-import { getSegColor as getSegColorRaw } from './util/colors';
-import { useSegColors } from './contexts';
 import { isExactTimecodeMatch } from './util/duration';
 import useUserSettings from './hooks/useUserSettings';
 import useActionTitle from './hooks/useActionTitle';
@@ -32,58 +22,17 @@ import type { WaveformMode } from '../../common/types';
 import type { Frame } from './ffmpeg';
 import mainApi from './mainApi';
 
+const { Menu, getCurrentWindow } = window.require('@electron/remote');
+
 
 const zoomOptions = Array.from({ length: 13 }, (_unused, z) => 2 ** z);
 
 const leftRightWidth = 100;
 
-// Cut: every glyph button in the bar has one size (15px symbol in a 25px square); Play is larger
-const iconButton: CSSProperties = { fontSize: 15, padding: 5, flexShrink: 0 };
-
-const timeWrapperStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'center',
-  alignItems: 'center',
-  position: 'absolute',
-  inset: 0,
-  marginLeft: '1.5em',
-  pointerEvents: 'none',
-};
-
-// eslint-disable-next-line react/display-name
-const InvertCutModeButton = memo(({ invertCutSegments, setInvertCutSegments }: { invertCutSegments: boolean, setInvertCutSegments: Dispatch<SetStateAction<boolean>> }) => {
-  const { t } = useTranslation();
-
-  const onYinYangClick = useCallback(() => {
-    setInvertCutSegments((v) => {
-      const newVal = !v;
-      getSwal().toast.fire({
-        title: t(newVal ? 'When you export, selected segments on the timeline will be REMOVED - the surrounding areas will be KEPT' : 'When you export, selected segments on the timeline will be KEPT - the surrounding areas will be REMOVED.'),
-      });
-      return newVal;
-    });
-  }, [setInvertCutSegments, t]);
-
-  return (
-    <div>
-      <motion.div
-        animate={{ rotateX: invertCutSegments ? 0 : 180 }}
-        transition={{ duration: 0.3 }}
-      >
-        <FaYinYang
-          role="button"
-          title={t(invertCutSegments ? 'Discard selected segments' : 'Keep selected segments')}
-          style={{ ...iconButton, display: 'block', color: invertCutSegments ? dangerColor : undefined }}
-          onClick={onYinYangClick}
-        />
-      </motion.div>
-    </div>
-  );
-});
 
 
 // eslint-disable-next-line react/display-name
-const CutTimeInput = memo(({ disabled, darkMode, cutTime, setCutTime, startTimeOffset, seekAbs, currentCutSeg, isStart, formatTimecode, parseTimecode }: {
+const CutTimeInput = memo(({ disabled, cutTime, setCutTime, startTimeOffset, seekAbs, currentCutSeg, isStart, formatTimecode, parseTimecode }: {
   disabled: boolean,
   darkMode: boolean,
   cutTime: number | undefined,
@@ -96,7 +45,6 @@ const CutTimeInput = memo(({ disabled, darkMode, cutTime, setCutTime, startTimeO
   parseTimecode: ParseTimecode,
 }) => {
   const { t } = useTranslation();
-  const { getSegColor } = useSegColors();
   const { timecodeFormat } = useUserSettings();
 
   const [cutTimeManual, setCutTimeManual] = useState<string>();
@@ -113,10 +61,6 @@ const CutTimeInput = memo(({ disabled, darkMode, cutTime, setCutTime, startTimeO
 
   const isCutTimeManualSet = cutTimeManual !== undefined;
 
-  const border = useMemo(() => {
-    const segColor = getSegColor(currentCutSeg);
-    return `.1em solid ${darkMode ? segColor.desaturate(0.4).lightness(50).string() : segColor.desaturate(0.2).lightness(60).string()}`;
-  }, [currentCutSeg, darkMode, getSegColor]);
 
   const setTime = useCallback((timeWithOffset: number | undefined, seek: boolean) => {
     // Note: If we get an error from setCutTime, remain in the editing state (cutTimeManual)
@@ -236,25 +180,13 @@ const CutTimeInput = memo(({ disabled, darkMode, cutTime, setCutTime, startTimeO
     if (text) pasteCutTime(text);
   }, [pasteCutTime]);
 
+  // Cut: only the timecode, no box (the user's choice): plain 13 pt digits in the text colour; a faint
+  // fill appears only while it is being edited (suite.css .s-timecode)
   const style = useMemo<CSSProperties>(() => ({
-    border,
-    borderRadius: 5,
-    backgroundColor: 'var(--gray-5)',
-    transition: darkModeTransition,
-    fontSize: 13,
-    textAlign: 'center',
-    padding: '1px 3px',
-    marginTop: 0,
-    marginBottom: 0,
-    marginLeft: isStart ? 0 : 5,
-    marginRight: isStart ? 5 : 0,
-    boxSizing: 'border-box',
-    fontVariantNumeric: 'tabular-nums',
-    width: 92,
-    height: 24,
-    outline: 'none',
-    color: error ? dangerColor : (isCutTimeManualSet ? 'var(--gray-12)' : 'var(--gray-11)'),
-  }), [border, error, isCutTimeManualSet, isStart]);
+    marginLeft: isStart ? 0 : 4,
+    marginRight: isStart ? 4 : 0,
+    color: error ? dangerColor : undefined,
+  }), [error, isStart]);
 
   function renderValue() {
     if (isCutTimeManualSet) return cutTimeManual;
@@ -265,6 +197,7 @@ const CutTimeInput = memo(({ disabled, darkMode, cutTime, setCutTime, startTimeO
   return (
     <form onSubmit={handleSubmit}>
       <input
+        className="s-timecode"
         disabled={disabled}
         style={style}
         type="text"
@@ -282,18 +215,17 @@ const CutTimeInput = memo(({ disabled, darkMode, cutTime, setCutTime, startTimeO
 
 function BottomBar({
   zoom, setZoom,
-  isRotationSet, rotation, areWeCutting, increaseRotation, cleanupFilesDialog,
-  captureSnapshot, onExportPress, segmentsToExport, hasVideo,
-  seekAbs, currentSegIndexSafe, cutSegments, currentCutSeg, setCutStart, setCutEnd,
-  setCurrentSegIndex,
+  isRotationSet, rotation, increaseRotation, cleanupFilesDialog,
+  onExportWithOptionsPress, hasVideo,
+  seekAbs, currentCutSeg, setCutStart, setCutEnd,
   jumpTimelineStart, jumpTimelineEnd, jumpCutEnd, jumpCutStart, startTimeOffset, setCutTime,
   playing, shortStep, togglePlay, toggleLoopSelectedSegments, hasAudio,
-  keyframesEnabled, toggleShowKeyframes, seekClosestKeyframe, detectedFps, isFileOpened, selectedSegments,
+  keyframesEnabled, toggleShowKeyframes, seekClosestKeyframe, detectedFps, isFileOpened,
   darkMode,
   toggleShowThumbnails, toggleWaveformMode, waveformMode, showThumbnails,
   outputPlaybackRate, setOutputPlaybackRate,
   formatTimecode, parseTimecode, playbackRate,
-  currentFrame, playbackMode, displayTime, fileDurationNonZero, getFrameCount,
+  currentFrame,
 }: {
   zoom: number,
   setZoom: (fn: (z: number) => number) => void,
@@ -305,6 +237,7 @@ function BottomBar({
   cleanupFilesDialog: () => void,
   captureSnapshot: () => void,
   onExportPress: () => void,
+  onExportWithOptionsPress: () => void,
   segmentsToExport: SegmentToExport[],
   hasVideo: boolean,
   seekAbs: (a: number) => void,
@@ -348,57 +281,8 @@ function BottomBar({
   getFrameCount: GetFrameCount,
 }) {
   const { t } = useTranslation();
-  const { getSegColor } = useSegColors();
 
-  const isZoomed = zoom > 1;
-
-  const playStyle = useMemo<CSSProperties>(() => ({
-    paddingLeft: playing ? 0 : '.1em',
-    color: 'white',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 34,
-    height: 34,
-    flexShrink: 0,
-    borderRadius: '50%',
-    boxSizing: 'border-box',
-  }), [playing]);
-
-  // ok this is a bit over-engineered but what the hell!
-  const loopSelectedSegmentsButtonStyle = useMemo<CSSProperties>(() => {
-    // need at least 2 gradient elements:
-    const selectedSegmentsSafe = (
-      selectedSegments.length >= 2
-        ? selectedSegments
-        : [
-          selectedSegments[0] ?? { segColorIndex: 0 },
-          selectedSegments[1] ?? { segColorIndex: 1 },
-        ]
-    ).slice(0, 10);
-
-    const gradientColors = selectedSegmentsSafe.map((seg, i) => {
-      const segColor = getSegColorRaw(seg);
-      // make colors stronger, the more segments
-      return `${segColor.alpha(Math.max(0.4, Math.min(0.8, selectedSegmentsSafe.length / 3))).string()} ${((i / (selectedSegmentsSafe.length - 1)) * 100).toFixed(1)}%`;
-    }).join(', ');
-
-    return {
-      ...playStyle,
-      width: 26,
-      height: 26,
-      fontSize: 11,
-      backgroundOffset: 30,
-      background: `linear-gradient(90deg, ${gradientColors})`,
-      border: '1px solid var(--gray-10)',
-    };
-  }, [playStyle, selectedSegments]);
-
-  const keyframeStyle = useMemo(() => ({
-    color: currentFrame?.keyframe ? primaryTextColor : undefined,
-  }), [currentFrame]);
-
-  const { invertCutSegments, setInvertCutSegments, simpleMode, toggleSimpleMode, exportConfirmEnabled } = useUserSettings();
+  const { invertCutSegments, setInvertCutSegments, simpleMode } = useUserSettings();
   const actionTitle = useActionTitle();
 
   const rotationStr = `${rotation}°`;
@@ -414,68 +298,66 @@ function BottomBar({
 
   const playbackRateRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    playbackRateRef.current?.animate([{ transform: 'scale(2)', color: 'var(--gray-12)', backgroundColor: playbackRate === 1 ? 'var(--blue-10)' : (playbackRate < 1 ? 'var(--yellow-8)' : 'var(--orange-10)') }, {}], { duration: 200 });
+    // Cut: Studio Matte: a neutral flash that never changes size, no colours
+    playbackRateRef.current?.animate([{ color: 'var(--m-strong)', backgroundColor: 'rgba(255, 255, 255, 0.12)' }, {}], { duration: 220 });
   }, [playbackRate]);
 
-  function renderJumpCutpointButton(direction: number) {
-    const newIndex = currentSegIndexSafe + direction;
-    const seg = cutSegments[newIndex];
-
-    const backgroundColor = seg && getSegColor(seg).desaturate(0.6).lightness(darkMode ? 35 : 55).string();
-    const opacity = seg ? undefined : 0.5;
-    const text = seg ? `${newIndex + 1}` : '-';
-    const segButtonStyle: CSSProperties = {
-      backgroundColor, opacity, padding: '6px 0', borderRadius: 10, color: seg ? 'white' : undefined, fontSize: text.length === 1 ? 14 : (text.length === 2 ? 12 : 10), width: 20, boxSizing: 'border-box', letterSpacing: -1, lineHeight: '10px', fontWeight: 'bold', margin: '0 6px', whiteSpace: 'nowrap', textAlign: 'center',
-    };
-
-    return (
-      <div
-        style={segButtonStyle}
-        role="button"
-        title={`${t(direction > 0 ? 'Select next segment' : 'Select previous segment')} (${newIndex + 1})`}
-        onClick={() => seg && setCurrentSegIndex(newIndex)}
-      >
-        {text}
-      </div>
-    );
-  }
-
-  const PlayPause = playing ? FaPause : FaPlay;
-  const PlayPauseMode = playing && (playbackMode === 'play-selected-segments' || playbackMode === 'loop-selected-segments') ? FaPause : FaPlay;
+  // Cut: what was on the old second row (zoom, speed, rotation, snapshot format, loop, keep/discard,
+  // clean up) as a native menu, the macOS way; the export with its options sheet too
+  const { captureFormat, setCaptureFormat } = useUserSettings();
+  const openOptionsMenu = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.blur();
+    const template: MenuItemConstructorOptions[] = [
+      { label: t('Export with Options…'), click: () => onExportWithOptionsPress() },
+      { type: 'separator' },
+      { label: t('Keep Selected Segments'), type: 'radio', checked: !invertCutSegments, click: () => setInvertCutSegments(false) },
+      { label: t('Discard Selected Segments'), type: 'radio', checked: invertCutSegments, click: () => setInvertCutSegments(true) },
+      { type: 'separator' },
+      { label: t('Zoom'), submenu: zoomOptions.map((val) => ({ label: `${val}×`, type: 'radio' as const, checked: Math.floor(zoom) === val, click: () => setZoom(() => val) })) },
+      { label: detectedFps != null ? `${t('Change Frame Rate…')} (${(detectedFps * outputPlaybackRate).toFixed(3)})` : t('Change Frame Rate…'), click: () => { handleChangePlaybackRateClick(); } },
+      ...(hasVideo ? [{ label: isRotationSet ? `${t('Rotate Output')} (${rotationStr})` : t('Rotate Output'), checked: isRotationSet, type: 'checkbox' as const, click: () => increaseRotation() }] : []),
+      { type: 'separator' },
+      { label: t('Snapshot Format'), submenu: (['jpeg', 'png', 'webp'] as const).map((f) => ({ label: f.toUpperCase(), type: 'radio' as const, checked: captureFormat === f, click: () => setCaptureFormat(f) })) },
+      { label: t('Play Selected Segments in a Loop'), click: () => toggleLoopSelectedSegments() },
+      { type: 'separator' },
+      { label: t('Close File and Clean Up…'), click: () => cleanupFilesDialog() },
+    ];
+    Menu.buildFromTemplate(template).popup({ window: getCurrentWindow(), x: Math.round(rect.left), y: Math.round(rect.bottom + 4) });
+  }, [captureFormat, cleanupFilesDialog, detectedFps, handleChangePlaybackRateClick, hasVideo, increaseRotation, invertCutSegments, isRotationSet, onExportWithOptionsPress, outputPlaybackRate, rotationStr, setCaptureFormat, setInvertCutSegments, setZoom, t, toggleLoopSelectedSegments, zoom]);
 
   const currentCutSegOrDefault = useMemo(() => currentCutSeg ?? { segColorIndex: 0 }, [currentCutSeg]);
 
-  const displayTimeFrameCount = useMemo(() => getFrameCount(displayTime), [displayTime, getFrameCount]);
+  // Cut: every control of the row is a borderless 13 pt symbol in the text colour (grey when the window is
+  // inactive, tertiary when unusable), Play/Pause a 17 pt large one like CD's: no circle, no blue, no
+  // boxes in the segment's colour. A toggle that is on shows the filled symbol (Pick).
+  const symbol = 'var(--s-symbol-body)';
+  // the keys beside the time fields: in the text colour on a keyframe, secondary between keyframes
+  const onKeyframe = currentFrame?.keyframe ? 'var(--s-tone)' : 'var(--s-tone-2)';
+  const iconButton = (Glyph: typeof SfKey, title: string, onClick: () => void, extra?: { pressed?: boolean, style?: CSSProperties }) => (
+    <button
+      type="button"
+      className="s-icon-button s-body-symbol"
+      title={title}
+      aria-label={title}
+      aria-pressed={extra?.pressed}
+      style={extra?.style}
+      onClick={(e) => { e.currentTarget.blur(); onClick(); }}
+    >
+      <Glyph size={symbol} />
+    </button>
+  );
 
   return (
-    <>
-      <div className="no-user-select" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: isFileOpened ? 1 : 0.5 }}>
-        <div style={{ display: 'flex', alignItems: 'center', flexBasis: leftRightWidth }}>
+      <div className={`no-user-select${isFileOpened ? '' : ' s-controls-off'}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexBasis: leftRightWidth, paddingLeft: 6 }}>
           {!simpleMode && (
             <>
-              {hasAudio && (
-                <GiSoundWaves
-                  style={{ ...iconButton, color: waveformMode != null ? primaryTextColor : undefined }}
-                  role="button"
-                  title={actionTitle(t('Show waveform'), 'toggleWaveformMode')}
-                  onClick={() => toggleWaveformMode()}
-                />
-              )}
+              {hasAudio && iconButton(waveformMode != null ? SfWaveformOn : SfWaveform, actionTitle(t('Show waveform'), 'toggleWaveformMode'), () => toggleWaveformMode(), { pressed: waveformMode != null })}
               {hasVideo && (
                 <>
-                  <FaImages
-                    style={{ ...iconButton, color: showThumbnails ? primaryTextColor : undefined }}
-                    role="button"
-                    title={actionTitle(t('Show thumbnails'), 'toggleShowThumbnails')}
-                    onClick={toggleShowThumbnails}
-                  />
-
-                  <FaKey
-                    style={{ ...iconButton, color: keyframesEnabled ? primaryTextColor : undefined }}
-                    role="button"
-                    title={actionTitle(t('Show keyframes'), 'toggleShowKeyframes')}
-                    onClick={toggleShowKeyframes}
-                  />
+                  {iconButton(showThumbnails ? SfThumbnailsOn : SfThumbnails, actionTitle(t('Show thumbnails'), 'toggleShowThumbnails'), toggleShowThumbnails, { pressed: showThumbnails })}
+                  {iconButton(keyframesEnabled ? SfKeyFill : SfKey, actionTitle(t('Show keyframes'), 'toggleShowKeyframes'), toggleShowKeyframes, { pressed: keyframesEnabled })}
                 </>
               )}
             </>
@@ -486,177 +368,60 @@ function BottomBar({
 
         {!simpleMode && (
           <>
-            <FaStepBackward
-              style={iconButton}
-              title={actionTitle(t('Jump to start of video'), 'jumpTimelineStart')}
-              role="button"
-              onClick={jumpTimelineStart}
-            />
+            {iconButton(SfVideoStart, actionTitle(t('Jump to start of video'), 'jumpTimelineStart'), jumpTimelineStart)}
 
-            {renderJumpCutpointButton(-1)}
 
-            <SegmentCutpointButton currentCutSeg={currentCutSeg} side="start" Icon={FaStepBackward} onClick={jumpCutStart} title={actionTitle(t('Jump to current segment\'s start time'), 'jumpCutStart')} style={{ marginRight: 5 }} />
+            <SegmentCutpointButton currentCutSeg={currentCutSeg} side="start" onClick={jumpCutStart} title={actionTitle(t('Jump to current segment\'s start time'), 'jumpCutStart')} />
           </>
         )}
 
-        <SetCutpointButton currentCutSeg={currentCutSegOrDefault} side="start" onClick={setCutStart} title={actionTitle(t('Start current segment at current time'), 'setCutStart')} style={{ marginRight: 5 }} />
+        <SetCutpointButton currentCutSeg={currentCutSegOrDefault} side="start" onClick={setCutStart} title={actionTitle(t('Start current segment at current time'), 'setCutStart')} style={{ marginRight: 4 }} />
 
         {!simpleMode && <CutTimeInput disabled={!isFileOpened} darkMode={darkMode} currentCutSeg={currentCutSeg} startTimeOffset={startTimeOffset} seekAbs={seekAbs} cutTime={currentCutSeg?.start} setCutTime={setCutTime} isStart formatTimecode={formatTimecode} parseTimecode={parseTimecode} />}
 
-        {keyframesEnabled && (
-          <IoMdKey
-            role="button"
-            title={actionTitle(t('Seek previous keyframe'), 'seekBackwardsKeyframe')}
-            style={{ ...iconButton, transform: mirrorTransform, ...keyframeStyle }}
-            onClick={() => seekClosestKeyframe(-1)}
-          />
-        )}
+        {keyframesEnabled && iconButton(SfKey, actionTitle(t('Seek previous keyframe'), 'seekBackwardsKeyframe'), () => seekClosestKeyframe(-1), { style: { transform: mirrorTransform, marginLeft: 4, color: onKeyframe } })}
 
-        {!simpleMode && (
-          <FaCaretLeft
-            style={iconButton}
-            role="button"
-            title={actionTitle(t('One frame back'), 'seekPreviousFrame')}
-            onClick={() => shortStep(-1)}
-          />
-        )}
+        {!simpleMode && iconButton(SfFrameBack, actionTitle(t('One frame back'), 'seekPreviousFrame'), () => shortStep(-1), { style: { marginLeft: keyframesEnabled ? 0 : 4 } })}
 
-        <div title={actionTitle(t('Play/pause'), 'togglePlayResetSpeed')} role="button" onClick={() => togglePlay()} style={{ ...playStyle, margin: '0 4px', background: primaryColor }}>
-          <PlayPause style={{ fontSize: 14 }} />
-        </div>
+        <button
+          type="button"
+          className="s-icon-button"
+          title={actionTitle(t('Play/pause'), 'togglePlayResetSpeed')}
+          aria-label={playing ? t('Pause') : t('Play')}
+          onClick={(e) => { e.currentTarget.blur(); togglePlay(); }}
+          style={{ padding: '2px 6px' }}
+        >
+          {playing ? <SfPause size="var(--s-symbol-toolbar)" /> : <SfPlay size="var(--s-symbol-toolbar)" />}
+        </button>
 
-        {!simpleMode && (
-          <FaCaretRight
-            style={iconButton}
-            role="button"
-            title={actionTitle(t('One frame forward'), 'seekNextFrame')}
-            onClick={() => shortStep(1)}
-          />
-        )}
+        {!simpleMode && iconButton(SfFrameForward, actionTitle(t('One frame forward'), 'seekNextFrame'), () => shortStep(1), { style: { marginRight: keyframesEnabled ? 0 : 4 } })}
 
-        {keyframesEnabled && (
-          <IoMdKey
-            style={{ ...iconButton, ...keyframeStyle }}
-            role="button"
-            title={actionTitle(t('Seek next keyframe'), 'seekForwardsKeyframe')}
-            onClick={() => seekClosestKeyframe(1)}
-          />
-        )}
+        {keyframesEnabled && iconButton(SfKey, actionTitle(t('Seek next keyframe'), 'seekForwardsKeyframe'), () => seekClosestKeyframe(1), { style: { marginRight: 4, color: onKeyframe } })}
 
         {!simpleMode && <CutTimeInput disabled={!isFileOpened} darkMode={darkMode} currentCutSeg={currentCutSeg} startTimeOffset={startTimeOffset} seekAbs={seekAbs} cutTime={currentCutSeg?.end} setCutTime={setCutTime} formatTimecode={formatTimecode} parseTimecode={parseTimecode} />}
 
-        <SetCutpointButton currentCutSeg={currentCutSeg} side="end" onClick={setCutEnd} title={actionTitle(t('End current segment at current time'), 'setCutEnd')} style={{ marginLeft: 5 }} />
+        <SetCutpointButton currentCutSeg={currentCutSeg} side="end" onClick={setCutEnd} title={actionTitle(t('End current segment at current time'), 'setCutEnd')} style={{ marginLeft: 4 }} />
 
         {!simpleMode && (
           <>
-            <SegmentCutpointButton currentCutSeg={currentCutSeg} side="end" Icon={FaStepForward} onClick={jumpCutEnd} title={actionTitle(t('Jump to current segment\'s end time'), 'jumpCutEnd')} style={{ marginLeft: 5 }} />
+            <SegmentCutpointButton currentCutSeg={currentCutSeg} side="end" onClick={jumpCutEnd} title={actionTitle(t('Jump to current segment\'s end time'), 'jumpCutEnd')} />
 
-            {renderJumpCutpointButton(1)}
 
-            <FaStepForward
-              style={iconButton}
-              title={actionTitle(t('Jump to end of video'), 'jumpTimelineEnd')}
-              role="button"
-              onClick={jumpTimelineEnd}
-            />
+            {iconButton(SfVideoEnd, actionTitle(t('Jump to end of video'), 'jumpTimelineEnd'), jumpTimelineEnd)}
           </>
         )}
 
         <div style={{ flexGrow: 1 }} />
 
-        <div style={{ flexBasis: leftRightWidth }} />
-      </div>
-
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '.1em .3em', gap: '.5em', height: '2em' }}>
-        <InvertCutModeButton invertCutSegments={invertCutSegments} setInvertCutSegments={setInvertCutSegments} />
-
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <SimpleModeButton />
-
-          {simpleMode && (
-            <div role="button" onClick={toggleSimpleMode} style={{ fontSize: '.8em', marginLeft: '.2em' }}>{t('Toggle advanced view')}</div>
+        <div style={{ flexBasis: leftRightWidth, display: 'flex', justifyContent: 'flex-end', paddingRight: 6 }}>
+          {isFileOpened && (
+            <button type="button" className="s-icon-button s-body-symbol" onClick={openOptionsMenu} title={t('More options')} aria-label={t('More options')}>
+              <SfEllipsisCircle size={symbol} />
+            </button>
           )}
         </div>
-
-        {isFileOpened && !simpleMode && (
-          <>
-            <Select label={<><FaSearch style={{ fontSize: 12 }} />{Math.floor(zoom)}×</>} value={zoomOptions.includes(zoom) ? zoom.toString() : ''} title={t('Zoom')} onChange={withBlur((e) => setZoom(() => parseInt(e.target.value, 10)))}>
-              <option key="" value="" disabled>{t('Zoom')}</option>
-              {zoomOptions.map((val) => (
-                <option key={val} value={String(val)}>{t('Zoom')} {val}×</option>
-              ))}
-            </Select>
-
-            <div ref={playbackRateRef} title={t('Playback rate')} style={{ color: 'var(--gray-11)', fontSize: '.7em', borderRadius: '.5em' }}>{playbackRate.toFixed(1)}</div>
-
-            <div style={{ whiteSpace: 'nowrap' }}>
-              <IoMdSpeedometer title={t('Change FPS')} style={{ ...iconButton, verticalAlign: 'middle' }} role="button" onClick={handleChangePlaybackRateClick} />
-
-              {detectedFps != null && (
-                <span title={t('Video FPS')} role="button" onClick={handleChangePlaybackRateClick} style={{ color: 'var(--gray-11)', fontSize: '.7em', marginLeft: '.3em' }}>{(detectedFps * outputPlaybackRate).toFixed(3)}</span>
-              )}
-            </div>
-          </>
-        )}
-
-        {isFileOpened && !simpleMode && hasVideo && (
-          <div onClick={increaseRotation} role="button" style={{ whiteSpace: 'nowrap' }}>
-            <MdRotate90DegreesCcw
-              style={{ ...iconButton, verticalAlign: 'middle', color: isRotationSet ? primaryTextColor : undefined }}
-              title={actionTitle(`${t('Set output rotation. Current: ')} ${isRotationSet ? rotationStr : t('Don\'t modify')}`, 'increaseRotation')}
-            />
-            <span style={{ textAlign: 'right', display: 'inline-block', fontSize: '.8em', marginLeft: '.1em' }}>{isRotationSet && rotationStr}</span>
-          </div>
-        )}
-
-        <div style={{ flexGrow: 1 }} />
-
-        <div style={timeWrapperStyle}>
-          <div className="cut-timecode" style={{ pointerEvents: 'auto' }}>
-            {formatTimecode({ seconds: displayTime })}
-            <span style={{ display: 'inline-block', minWidth: '3.5em', marginLeft: '.5em' }}>
-              {displayTimeFrameCount ?? 0}<span style={{ opacity: 0.5, userSelect: 'none' }}>f</span>
-              {isZoomed && <span style={{ marginLeft: '.5em' }}>{Math.round((displayTime / fileDurationNonZero) * 100)}<span style={{ opacity: 0.5, userSelect: 'none' }}>%</span></span>}
-            </span>
-          </div>
-        </div>
-
-        {!simpleMode && isFileOpened && (
-          <FaTrashAlt
-            title={actionTitle(t('Close file and clean up'), 'cleanupFilesDialog')}
-            style={{ ...iconButton, color: dangerColor }}
-            onClick={cleanupFilesDialog}
-            role="button"
-          />
-        )}
-
-        {hasVideo && (
-          <div style={{ whiteSpace: 'nowrap' }}>
-            <IoIosCamera
-              role="button"
-              style={{ ...iconButton, verticalAlign: 'middle' }}
-              title={actionTitle(t('Capture frame'), 'captureSnapshot')}
-              onClick={captureSnapshot}
-            />
-
-            {!simpleMode && <CaptureFormatButton style={{ width: '3.7em', textAlign: 'center', marginLeft: '.1em' }} />}
-          </div>
-        )}
-
-        {isFileOpened && (
-          <div role="button" onClick={toggleLoopSelectedSegments} title={actionTitle(t('Play selected segments in order'), 'toggleLoopSelectedSegments')} style={loopSelectedSegmentsButtonStyle}>
-            <PlayPauseMode />
-          </div>
-        )}
-
-        {!exportConfirmEnabled && (<FaExclamationTriangle style={{ color: dangerColor, marginLeft: '.4em' }} title={t('Export options screen is disabled, and you will not see any important notices or warnings.')} />)}
-        {(!simpleMode || !exportConfirmEnabled) && <ToggleExportConfirm style={{ marginLeft: exportConfirmEnabled ? '.4em' : undefined }} />}
-
-        {isFileOpened && (
-          <ExportButton segmentsToExport={segmentsToExport} areWeCutting={areWeCutting} onClick={withBlur(onExportPress)} />
-        )}
       </div>
-    </>
+
   );
 }
 

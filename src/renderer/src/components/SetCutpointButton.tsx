@@ -1,11 +1,10 @@
 import type { CSSProperties } from 'react';
-import { FaHandPointUp } from '../icons';
+import { SfSetEnd, SfSetStart } from '../icons';
 
 import SegmentCutpointButton from './SegmentCutpointButton';
-import { mirrorTransform } from '../util';
 import type { SegmentColorIndex } from '../types';
 
-// constant side because we are mirroring
+// Cut: |← sets the segment's start at the current time, →| its end
 const SetCutpointButton = ({ currentCutSeg, side, title, onClick, style }: {
   currentCutSeg: SegmentColorIndex | undefined,
   side: 'start' | 'end',
@@ -13,7 +12,7 @@ const SetCutpointButton = ({ currentCutSeg, side, title, onClick, style }: {
   onClick?: () => void,
   style?: CSSProperties,
 }) => (
-  <SegmentCutpointButton currentCutSeg={currentCutSeg} side="end" Icon={FaHandPointUp} onClick={onClick} title={title} style={{ transform: side === 'start' ? mirrorTransform : undefined, ...style }} />
+  <SegmentCutpointButton currentCutSeg={currentCutSeg} side={side} Icon={side === 'start' ? SfSetStart : SfSetEnd} onClick={onClick} title={title} style={style} />
 );
 
 export default SetCutpointButton;

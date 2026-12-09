@@ -1,8 +1,15 @@
-import SyntaxHighlighter from 'react-syntax-highlighter';
+// Cut: the light build with only JavaScript (JSON5 is shown as JS): the full build bundled every
+// highlight.js language (1.3 MB) into the start-up bundle
+// eslint-disable-next-line import-js/no-unassigned-import -- loads the ambient types of the subpaths below
+import type {} from 'react-syntax-highlighter';
+import SyntaxHighlighter from 'react-syntax-highlighter/dist/esm/light';
+import javascript from 'react-syntax-highlighter/dist/esm/languages/hljs/javascript';
 import { tomorrow as lightSyntaxStyle, tomorrowNight as darkSyntaxStyle } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 import JSON5 from 'json5';
 
 import * as Dialog from './Dialog';
+
+SyntaxHighlighter.registerLanguage('javascript', javascript);
 import useUserSettings from '../hooks/useUserSettings';
 
 

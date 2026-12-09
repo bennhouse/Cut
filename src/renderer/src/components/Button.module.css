@@ -1,34 +1,36 @@
+/* Cut: Studio Matte secondary button: raised fill, 1 pt line, strong 13 medium text, corners 7;
+   hover raisedHover in 0.12 s; keyboard focus a lineStrong edge, never blue */
 .button {
   appearance: none;
   font: inherit;
   line-height: 1.2;
-  font-size: .8em;
-  /* Cut: macOS push button: light fill, hairline border, soft shadow */
-  background-color: var(--gray-a3);
-  color: var(--gray-12);
-  border-radius: var(--cut-radius);
-  padding: .1em .6em;
+  font-size: 13px;
+  font-weight: 500;
+  background-color: var(--m-raised);
+  color: var(--m-strong);
+  border-radius: 7px;
+  padding: .3em .8em;
   outline: none;
-  border: .5px solid var(--gray-a6);
-  box-shadow: 0 .5px 1px rgba(0, 0, 0, .12);
-  cursor: pointer;
+  border: 1px solid var(--m-line);
+  box-shadow: none;
+  cursor: default;
   outline-offset: 1px;
+  transition: background-color .12s ease-out;
 }
 
 .button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
+  opacity: .45;
+  cursor: default;
 }
-
 
 .button:focus-visible {
-  outline: 3px solid var(--blue-a8);
+  outline: 1px solid var(--m-line-strong);
 }
 
-.button:hover {
-  background-color: var(--gray-a4);
+.button:hover:not(:disabled) {
+  background-color: var(--m-raised-hover);
 }
 
-.button:active {
-  background-color: var(--gray-a5);
+.button:active:not(:disabled) {
+  background-color: var(--m-raised-hover);
 }

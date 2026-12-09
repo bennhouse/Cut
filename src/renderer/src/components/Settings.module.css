@@ -15,11 +15,7 @@
 }
 
 .settings tr.header {
-  border-bottom: .1em solid var(--black-a3);
-}
-
-:global(.dark-theme) .settings tr.header {
-  border-bottom: .1em solid var(--white-a4);
+  border-bottom: 1px solid var(--m-line);
 }
 
 .settings {

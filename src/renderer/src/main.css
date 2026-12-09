@@ -36,20 +36,22 @@ html {
   --cut-panel: #f6f6f6;
 }
 .dark-theme {
-  --cut-bar: #2b2b2b;
-  --cut-timeline: #1f1f1f;
-  --cut-hairline: rgba(255, 255, 255, .1);
-  --cut-panel: #2a2a2a;
+  /* Cut: "Studio Matte" (suite.css): bars on the window plane, the timeline track in a well, modal
+     panels on the page plane, one white 9 % colour for every line */
+  --cut-bar: var(--m-window);
+  --cut-timeline: var(--m-well);
+  --cut-hairline: var(--m-line);
+  --cut-panel: var(--m-page);
+  --cut-radius: 7px;
 }
 
 body {
   margin: 0;
   overflow: hidden;
-  color: white;
-  background: #1e1e1e;
-}
-@media (prefers-color-scheme: light) {
-  body { background: #ececec; }
+  /* Cut: always dark (Studio Matte): the window plane, strong text */
+  color: #f0f0f0;
+  background: #171717;
+  color-scheme: only dark;
 }
 
 /* Cut: the Radix theme sets its own 16px base; macOS apps use 13px */
@@ -64,10 +66,10 @@ body {
   border-radius: 6px;
 }
 .sfsym[role=button]:hover {
-  background-color: var(--gray-a4);
+  background-color: rgba(255, 255, 255, .10);
 }
 .sfsym[role=button]:active {
-  background-color: var(--gray-a5);
+  background-color: rgba(255, 255, 255, .12);
 }
 
 /* Cut: timecodes in the system font with fixed-width digits */
@@ -90,13 +92,12 @@ kbd {
   padding: 3px 5px;
   font-size: 11px;
   line-height: 10px;
-  color: var(--gray-11);
+  color: var(--m-soft);
   vertical-align: middle;
-  background-color: var(--gray-4);
-  border: solid 1px var(--gray-8);
-  border-bottom-color: var(--gray-8);
-  border-radius: 3px;
-  box-shadow: inset 0 -1px 0 var(--gray-8);
+  /* Studio Matte: a raised chip with a 1 pt line, no 3D bottom edge */
+  background-color: var(--m-raised);
+  border: solid 1px var(--m-line);
+  border-radius: 4px;
 }
 
 code.highlighted {
@@ -108,15 +109,23 @@ code.highlighted {
   display: none;
 }
 
-.consistent-scrollbar::-webkit-scrollbar {
-  width: .5em;
-}
-.consistent-scrollbar::-webkit-scrollbar-track-piece {
+/* Studio Matte: thin scroll bars, thumb only on a transparent track, in neutral white */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
   background: transparent;
 }
-.consistent-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--gray-11);
-  border-radius: .1em;
+::-webkit-scrollbar-track, ::-webkit-scrollbar-track-piece, ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, .22);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, .34);
 }
 
 .swal2-losslesscut-radio {
@@ -127,12 +136,41 @@ code.highlighted {
   text-align: left;
 }
 
-.segment-list-entry .selected {
-  display: none;
+/* Cut: segment list rows (Studio Matte §8): flat on their plane, edge to edge, squared. Hover white 4 %,
+   the current segment a flat white 12 % selection; its text stays strong. The check sits on the right */
+.segment-row {
+  position: relative;
+  margin: 0;
+  border-radius: 0;
+  transition: background-color .1s ease-out;
 }
-
-.segment-list-entry:hover .selected {
-  display: inherit;
+.segment-row:hover { background: rgba(255, 255, 255, .04); }
+.segment-row-active, .segment-row-active:hover { background: var(--m-selection); }
+.s-icon-button.segment-row-check[aria-pressed="true"] { color: var(--m-strong); }
+.segment-row-dragging { background: var(--m-raised); box-shadow: 0 0 0 1px var(--m-line-strong); }
+.segment-row-grid {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: first baseline;
+  padding: 7px 38px 7px 10px;
+}
+.segment-row-number {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.segment-row-title { font-size: 13px; color: var(--s-tone); font-variant-numeric: tabular-nums; }
+.segment-row-detail { font-size: 11px; color: var(--s-tone-2); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.segment-row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.segment-row-tag { font-size: 10px; color: var(--s-tone-2); background: var(--m-raised); box-shadow: inset 0 0 0 1px var(--m-line); border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+.segment-row-check {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px;
 }
 
 .button-unstyled {
@@ -154,10 +192,13 @@ code.highlighted {
   outline: revert;
 }
 
-input:focus-visible, select:focus-visible {
-  outline: 0.1em solid var(--gray-11);
+/* Studio Matte: no blue focus ring; a 1 pt lineStrong edge */
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, .18);
   outline-offset: 0;
 }
+input, textarea, select, progress { accent-color: #f0f0f0; }
+::selection { background: rgba(255, 255, 255, .22); }
 
 @keyframes pulse {
   0% { transform: scaleY(1) }
@@ -186,7 +227,7 @@ input:focus-visible, select:focus-visible {
 }
 
 .spinner-animation {
-  animation: spin 0.8s linear infinite;
+  animation: spin 0.9s linear infinite;
 }
 
 .loading-animation {
@@ -197,3 +238,6 @@ input:focus-visible, select:focus-visible {
   transition: none !important;
   animation: none !important;
 }
+
+/* Cut: the accent: always strong white, never the system blue (Studio Matte) */
+:root { --cut-accent: #f0f0f0; }

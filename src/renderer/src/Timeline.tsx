@@ -1,9 +1,8 @@
 import type { RefObject, CSSProperties, WheelEventHandler, MouseEventHandler } from 'react';
-import { memo, useRef, useMemo, useCallback, useEffect } from 'react';
-import { motion, useMotionValue, useSpring } from 'motion/react';
+import { memo, useRef, useMemo, useCallback, useEffect, useLayoutEffect } from 'react';
+import { useMotionValue, useSpring } from 'motion/react';
 import debounce from 'lodash/debounce';
 import { useTranslation } from 'react-i18next';
-import { FaCaretDown, FaCaretUp } from './icons';
 import invariant from 'tiny-invariant';
 
 import TimelineSeg from './TimelineSeg';
@@ -14,7 +13,7 @@ import useUserSettings from './hooks/useUserSettings';
 import styles from './Timeline.module.css';
 
 
-import { timelineBackground, darkModeTransition } from './colors';
+import { timelineBackground } from './colors';
 import type { Frame } from './ffmpeg';
 import type { FormatTimecode, InverseCutSegment, OverviewWaveform, RenderableWaveform, WaveformSlice, StateSegment, Thumbnail } from './types';
 import Button from './components/Button';
@@ -25,9 +24,6 @@ import { calculateTimelinePercent as calculateTimelinePercent2, calculateTimelin
 
 type CalculateTimelinePercent = (time: number) => string | undefined;
 
-const currentTimeWidth = 1;
-// contrasting outline, so that the cursor/keyframes are visible on top of any segment color, in both light and dark mode #1199
-const outlineShadow = '0 0 0 1px var(--gray-1)';
 
 // eslint-disable-next-line react/display-name
 const Waveform = memo(({ waveform, calculateTimelinePercent, fileDurationNonZero, darkMode }: {
@@ -72,15 +68,111 @@ const Waveforms = memo(({ calculateTimelinePercent, fileDurationNonZero, wavefor
   </div>
 ));
 
+// Cut: the playhead, in two parts on one axis (both hang from a zero-width anchor, so they are centred
+// on exactly the same x):
+// - the line: the selected time. It jumps at once where the user clicks or seeks;
+// - the two arrows (top and bottom): the frame on screen. They stay put until the player has that frame.
+// While playing, both follow the video's own clock on every display frame (requestAnimationFrame +
+// video.currentTime, pulled gently towards it), so they glide instead of jumping with each 'timeupdate'.
+// A seek while playing moves the line at once; the arrows wait for the new frames, then both go on together.
+// Each part moves with a transform (no layout): its box spans the whole timeline and is shifted by a
+// percentage of its own width; the anchor is its left edge.
+// Cut: Studio Matte playhead (§9): a 1 pt line in strong with a compact triangle at the top and at the bottom
+const lineStyle: CSSProperties = { position: 'absolute', top: 0, bottom: 0, left: -0.5, width: 1, backgroundColor: 'var(--m-strong)' };
+const arrowTopStyle: CSSProperties = { position: 'absolute', left: -4.5, top: 0, width: 0, height: 0, borderLeft: '4.5px solid transparent', borderRight: '4.5px solid transparent', borderTop: '5px solid var(--m-strong)' };
+const arrowBottomStyle: CSSProperties = { position: 'absolute', left: -4.5, bottom: 0, width: 0, height: 0, borderLeft: '4.5px solid transparent', borderRight: '4.5px solid transparent', borderBottom: '5px solid var(--m-strong)' };
+const partBoxStyle: CSSProperties = { position: 'absolute', inset: 0, pointerEvents: 'none', willChange: 'transform' };
+
 // eslint-disable-next-line react/display-name
-const CommandedTime = memo(({ commandedTimePercent }: { commandedTimePercent: string }) => {
-  const color = 'var(--gray-12)';
-  const commonStyle: CSSProperties = { left: commandedTimePercent, position: 'absolute', pointerEvents: 'none' };
+const Playhead = memo(({ videoRef, playing, playerTime, commandedTime, fileDurationNonZero }: {
+  videoRef: RefObject<HTMLVideoElement | null>,
+  playing: boolean,
+  playerTime: number | undefined,
+  commandedTime: number,
+  fileDurationNonZero: number,
+}) => {
+  const lineRef = useRef<HTMLDivElement>(null);
+  const arrowsRef = useRef<HTMLDivElement>(null);
+  const commandedTimeRef = useRef(commandedTime);
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  // a seek commanded while playing (click, keys, segment jump): only then may the two parts separate
+  const pendingSeekRef = useRef(false);
+
+  const place = useCallback((el: HTMLDivElement | null, time: number) => {
+    const fraction = Math.min(Math.max(time / fileDurationNonZero, 0), 1);
+    if (el) el.style.transform = `translateX(${fraction * 100}%)`;
+  }, [fileDurationNonZero]);
+
+  // the line: at the selected time, at once
+  useLayoutEffect(() => {
+    if (commandedTimeRef.current !== commandedTime && playingRef.current) pendingSeekRef.current = true;
+    commandedTimeRef.current = commandedTime;
+    place(lineRef.current, commandedTime);
+  }, [commandedTime, place]);
+
+  // paused: the arrows at the time of the frame the player shows
+  useLayoutEffect(() => {
+    if (!playing && playerTime != null) place(arrowsRef.current, playerTime);
+  }, [place, playerTime, playing]);
+
+  // playing: one loop for the whole playback (not restarted by each 'timeupdate'). The video clock
+  // can advance in uneven steps (audio-buffer sized), so the cursor runs on the display clock from an
+  // anchor and is pulled gently towards the video's time; a jump re-anchors at once. Line and arrows
+  // are always placed together, except after a seek: then the line sits on the target and the arrows
+  // hold until the player is playing the new frames. A stall without a seek holds both together.
+  useLayoutEffect(() => {
+    if (!playing) return undefined;
+    pendingSeekRef.current = false;
+    let frame = 0;
+    let anchor: { video: number, now: number } | undefined;
+    let last: number | undefined;
+    const tick = (now: number) => {
+      const video = videoRef.current;
+      if (video != null) {
+        const ready = !video.seeking && video.readyState >= 3;
+        if (pendingSeekRef.current && ready) pendingSeekRef.current = false;
+        if (pendingSeekRef.current) {
+          anchor = undefined;
+          place(lineRef.current, commandedTimeRef.current);
+        } else if (!ready) {
+          anchor = undefined;
+          if (last != null) { place(arrowsRef.current, last); place(lineRef.current, last); }
+        } else {
+          const actual = video.currentTime;
+          const rate = video.paused ? 0 : video.playbackRate;
+          const predicted = anchor ? anchor.video + ((now - anchor.now) / 1000) * rate : actual;
+          if (anchor == null || Math.abs(actual - predicted) > 0.1) {
+            anchor = { video: actual, now };
+            last = actual;
+          } else {
+            anchor.video += (actual - predicted) * 0.1;
+            last = predicted;
+          }
+          place(arrowsRef.current, last);
+          place(lineRef.current, last);
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    tick(performance.now());
+    return () => cancelAnimationFrame(frame);
+  }, [place, playing, videoRef]);
+
+  // paused again: the line back on the selected time (set from the video when playback stops)
+  useLayoutEffect(() => {
+    if (!playing) place(lineRef.current, commandedTimeRef.current);
+  }, [place, playing]);
+
   return (
     <>
-      <FaCaretDown style={{ ...commonStyle, top: 0, color, fontSize: 14, marginLeft: -7, marginTop: -6 }} />
-      <div style={{ ...commonStyle, bottom: 0, top: 0, backgroundColor: color, width: currentTimeWidth, boxShadow: outlineShadow }} />
-      <FaCaretUp style={{ ...commonStyle, bottom: 0, color, fontSize: 14, marginLeft: -7, marginBottom: -5 }} />
+      <div ref={lineRef} data-playhead="line" style={partBoxStyle}>
+        <div style={lineStyle} />
+      </div>
+      <div ref={arrowsRef} data-playhead="arrows" style={{ ...partBoxStyle, visibility: playerTime == null ? 'hidden' : undefined }}>
+        <div style={arrowTopStyle} />
+        <div style={arrowBottomStyle} />
+      </div>
     </>
   );
 });
@@ -116,6 +208,8 @@ function Timeline({
   darkMode,
   setCutTime,
   setHoveringTime,
+  videoRef,
+  playing,
 } : {
   fileDurationNonZero: number,
   startTimeOffset: number,
@@ -152,10 +246,11 @@ function Timeline({
   darkMode: boolean,
   setCutTime: UseSegments['setCutTime'],
   setHoveringTime: (time: number | undefined) => void,
+  videoRef: RefObject<HTMLVideoElement | null>,
 }) {
   const { t } = useTranslation();
 
-  const { invertCutSegments, springAnimation, segmentMouseModifierKey } = useUserSettings();
+  const { invertCutSegments, segmentMouseModifierKey } = useUserSettings();
 
   const timelineScrollerRef = useRef<HTMLDivElement>(null);
   const timelineScrollerSkipEventRef = useRef<boolean>(false);
@@ -166,8 +261,6 @@ function Timeline({
   const isZoomed = zoom > 1;
 
   const calculateTimelinePercent = useCallback((time: number) => calculateTimelinePercent2(time, fileDurationNonZero), [fileDurationNonZero]);
-  const currentTimePercent = useMemo(() => calculateTimelinePercent2(playerTime, fileDurationNonZero), [fileDurationNonZero, playerTime]);
-  const commandedTimePercent = useMemo(() => calculateTimelinePercent2(commandedTime, fileDurationNonZero), [commandedTime, fileDurationNonZero]);
 
   const timeOfInterestPosPixels = useMemo(() => {
     // https://github.com/mifi/lossless-cut/issues/676
@@ -308,8 +401,15 @@ function Timeline({
     mouseDownRef.current = e.target;
     onScrubbingChange?.(true);
 
+    // Cut: a click is not a drag: the hand moves a pixel or two while clicking, and each move would start
+    // another seek, queued behind the first (twice the wait on heavy files). Dragging starts past 3 px.
+    const downX = e.nativeEvent.clientX;
+    let dragging = false;
+
     function onMouseMove(e2: MouseEvent) {
       if (mouseDownRef.current == null) return;
+      if (!dragging && Math.abs(e2.clientX - downX) <= 3) return;
+      dragging = true;
       const mouseDragTimelinePos = getMouseTimelinePos(e2);
       seekAbs(mouseDragTimelinePos);
       try {
@@ -365,14 +465,14 @@ function Timeline({
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       className="no-user-select"
-      style={{ position: 'relative', borderTop: '1px solid var(--gray-7)', borderBottom: '1px solid var(--gray-7)' }}
+      style={{ position: 'relative', background: 'var(--m-window)', borderTop: '1px solid var(--m-line)', borderBottom: '1px solid var(--m-line)' }}
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
       // eslint-disable-next-line jsx-a11y/mouse-events-have-key-events
       onMouseOut={onMouseOut}
     >
       {(waveformEnabled && !shouldShowWaveform) && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: timelineHeight, bottom: timelineHeight, left: 0, right: 0, color: 'var(--gray-11)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: timelineHeight, bottom: timelineHeight, left: 0, right: 0, color: 'var(--m-quiet)' }}>
           {t('Zoom in more to view waveform')}
           <Button onClick={onGenerateOverviewWaveformClick2} style={{ marginLeft: '.5em' }}>{t('Load overview')}</Button>
         </div>
@@ -405,14 +505,14 @@ function Timeline({
               const nextThumbTime = nextThumbnail ? nextThumbnail.time : fileDurationNonZero;
               const maxWidthPercent = ((nextThumbTime - thumbnail.time) / fileDurationNonZero) * 100 * 0.9;
               return (
-                <img key={thumbnail.url} src={thumbnail.url} alt="" style={{ position: 'absolute', left: `${leftPercent}%`, height: '100%', boxSizing: 'border-box', maxWidth: `${maxWidthPercent}%`, objectFit: 'cover', border: '1px solid rgba(255, 255, 255, 0.5)', borderBottomRightRadius: 15, borderTopLeftRadius: 15, borderTopRightRadius: 15, pointerEvents: 'none' }} />
+                <img key={thumbnail.url} src={thumbnail.url} alt="" style={{ position: 'absolute', left: `${leftPercent}%`, height: '100%', boxSizing: 'border-box', maxWidth: `${maxWidthPercent}%`, objectFit: 'cover', borderRadius: 4, pointerEvents: 'none' }} />
               );
             })}
           </div>
         )}
 
         <div
-          style={{ height: timelineHeight, width: `${zoom * 100}%`, position: 'relative', backgroundColor: timelineBackground, transition: darkModeTransition }}
+          style={{ height: timelineHeight, width: `${zoom * 100}%`, position: 'relative', backgroundColor: timelineBackground, boxShadow: 'inset 0 1px 0 var(--m-line), inset 0 -1px 0 var(--m-line)' }}
           ref={timelineWrapperRef}
         >
           {inverseCutSegments.map((seg) => (
@@ -444,12 +544,7 @@ function Timeline({
           })}
 
           {/* Cut: no keyframe lines on the timeline (with long-GOP camera files they cover it); keyframes are still read for cutting and seeking */}
-          {currentTimePercent !== undefined && (
-            <motion.div transition={springAnimation} animate={{ left: currentTimePercent }} style={{ position: 'absolute', bottom: 0, top: 0, backgroundColor: 'var(--gray-12)', width: currentTimeWidth, boxShadow: outlineShadow, pointerEvents: 'none' }} />
-          )}
-          {commandedTimePercent !== undefined && (
-            <CommandedTime commandedTimePercent={commandedTimePercent} />
-          )}
+          <Playhead videoRef={videoRef} playing={playing} playerTime={playerTime} commandedTime={commandedTime} fileDurationNonZero={fileDurationNonZero} />
         </div>
       </div>
     </div>

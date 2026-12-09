@@ -96,3 +96,42 @@ export const MdEventNote = sf('note.text');
 export const MdRotate90DegreesCcw = sf('rotate.left');
 export const MdSubtitles = sf('captions.bubble');
 export const FaSearch = sf('magnifyingglass');
+
+// Cut: suite toolbar, status bar and menus (named after the SF Symbol)
+export const SfPlus = sf('plus');
+export const SfScissors = sf('scissors');
+export const SfCamera = sf('camera');
+export const SfShare = sf('square.and.arrow.up');
+export const SfSidebarRight = sf('sidebar.right');
+export const SfTracks = sf('rectangle.stack');
+export const SfFolder = sf('folder');
+export const SfChevronUpDown = sf('chevron.up.chevron.down');
+export const SfEllipsisCircle = sf('ellipsis.circle');
+export const SfFilm = sf('film');
+export const SfLock = sf('lock');
+
+// Cut: transport row, segment list and video overlay, as in Pick and CD: a toggle that is on shows the
+// filled variant of its symbol in the text colour (Pick's toolbar), never a tint
+export const SfSidebarShown = sf('rectangle.rightthird.inset.filled');
+export const SfSidebarHidden = sf('rectangle');
+export const SfWaveform = sf('waveform.circle');
+export const SfWaveformOn = sf('waveform.circle.fill');
+export const SfThumbnails = sf('photo.on.rectangle');
+export const SfThumbnailsOn = sf('photo.fill.on.rectangle.fill');
+export const SfKey = sf('key');
+export const SfKeyFill = sf('key.fill');
+export const SfVideoStart = sf('backward.end.fill');
+export const SfVideoEnd = sf('forward.end.fill');
+export const SfSegmentStart = sf('backward.end');
+export const SfSegmentEnd = sf('forward.end');
+export const SfSetStart = sf('arrow.backward.to.line');
+export const SfSetEnd = sf('arrow.forward.to.line');
+export const SfFrameBack = sf('backward.frame.fill');
+export const SfFrameForward = sf('forward.frame.fill');
+export const SfPlay = sf('play.fill');
+export const SfPause = sf('pause.fill');
+export const SfXmark = sf('xmark');
+export const SfCircle = sf('circle');
+export const SfCheckmarkCircleFill = sf('checkmark.circle.fill');
+export const SfLockFill = sf('lock.fill');
+export const SfLockOpen = sf('lock.open');

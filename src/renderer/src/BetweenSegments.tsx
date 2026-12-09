@@ -25,6 +25,8 @@ function BetweenSegments({ start, end, fileDurationNonZero, invertCutSegments }:
         display: 'flex',
         alignItems: 'center',
         pointerEvents: 'none',
+        // Cut: Studio Matte (§9): the part left out is darkened with black 60 %
+        background: 'rgba(0, 0, 0, 0.6)',
       }}
       initial={{
         left,
@@ -37,16 +39,16 @@ function BetweenSegments({ start, end, fileDurationNonZero, invertCutSegments }:
       layout={!prefersReducedMotion}
       transition={springAnimation}
     >
-      <div style={{ flexGrow: 1, borderBottom: '1px dashed var(--gray-10)', marginLeft: 5, marginRight: 5 }} />
+      <div style={{ flexGrow: 1, borderBottom: '1px solid var(--m-line)', marginLeft: 5, marginRight: 5 }} />
       {/* https://github.com/mifi/lossless-cut/issues/2157 */}
       {effectiveExportMode !== 'segments_to_chapters' && (
         <>
           {invertCutSegments ? (
             <FaSave style={{ color: saveColor }} />
           ) : (
-            <FaTrashAlt style={{ color: 'var(--gray-10)' }} />
+            <FaTrashAlt style={{ color: 'var(--m-quiet)' }} />
           )}
-          <div style={{ flexGrow: 1, borderBottom: '1px dashed var(--gray-10)', marginLeft: 5, marginRight: 5 }} />
+          <div style={{ flexGrow: 1, borderBottom: '1px solid var(--m-line)', marginLeft: 5, marginRight: 5 }} />
         </>
       )}
     </motion.div>

@@ -1,0 +1,333 @@
+/*
+Cut: the look of the other suite apps (Morphit, Tag, Exif, Maintenance), copied from macOS itself.
+Colours are AppKit's semantic NSColors in sRGB (read with NSAppearance.performAsCurrentDrawingAppearance
+for Aqua and Dark Aqua); the window background is the colour AppKit actually draws for a window
+(#f1f1f1 / #3a3a3a measured from a window captured in-process, while NSColor reports #ececec / #323232).
+Sizes are SwiftUI's on macOS: body 13, callout 12, subheadline 11, caption 10, headline 13 bold,
+toolbar title 17 bold, toolbar symbols 17 pt at large scale; toolbar 52 pt, status bar 37 pt.
+*/
+:root {
+  --s-window: #f1f1f1;
+  --s-content: #ffffff;             /* controlBackgroundColor: lists, fields */
+  --s-row-alt: #f4f5f5;             /* alternatingContentBackgroundColors[1] */
+  --s-label: rgba(0, 0, 0, .847);
+  --s-label-2: rgba(0, 0, 0, .498);
+  --s-label-3: rgba(0, 0, 0, .259);
+  --s-label-4: rgba(0, 0, 0, .098);
+  --s-separator: rgba(0, 0, 0, .098);
+  --s-titlebar-line: rgba(0, 0, 0, .15);   /* the line under the toolbar */
+  --s-fill: rgba(0, 0, 0, .098);           /* systemFill */
+  --s-fill-2: rgba(0, 0, 0, .078);         /* secondarySystemFill */
+  --s-fill-3: rgba(0, 0, 0, .047);         /* tertiarySystemFill */
+  --s-fill-4: rgba(0, 0, 0, .027);         /* quaternarySystemFill */
+  --s-card: rgba(0, 0, 0, .049);           /* SwiftUI .quaternary.opacity(0.5): Morphit's Card */
+  --s-hover: rgba(0, 0, 0, .06);
+  --s-pressed: rgba(0, 0, 0, .12);
+  --s-accent: #007aff;                     /* controlAccentColor (replaced at runtime by the user's accent) */
+  --s-selection: #0064e1;                  /* selectedContentBackgroundColor */
+  --s-selection-off: #dcdcdc;              /* unemphasizedSelectedContentBackgroundColor */
+  --s-link: #0068da;
+  --s-red: #ff3b30;
+  --s-orange: #ff9500;
+  --s-yellow: #ffcc00;
+  --s-green: #28cd41;
+  --s-mint: #00c7be;
+  --s-teal: #59adc4;
+  --s-cyan: #55bef0;
+  --s-blue: #007aff;
+  --s-indigo: #5856d6;
+  --s-purple: #af52de;
+  --s-pink: #ff2d55;
+  --s-brown: #a2845e;
+  --s-gray: #8e8e93;
+  --s-video: #000000;
+
+  --s-toolbar-height: 52px;
+  --s-footer-height: 37px;
+  --s-symbol-toolbar: 20.35px;     /* what a macOS toolbar really draws for .font(17).imageScale(.large): 13 pt
+                                      large (measured on Pick and CD, 2026-12-03); box = 64/52 of the glyph's point size */
+  --s-symbol-body: 16px;           /* 13 pt symbol */
+  --s-symbol-callout: 14.8px;      /* 12 pt symbol */
+  --s-radius-card: 10px;
+  --s-radius-control: 6px;
+
+}
+
+.dark-theme {
+  --s-window: #3a3a3a;
+  --s-content: #1e1e1e;
+  --s-row-alt: rgba(255, 255, 255, .047);
+  --s-label: rgba(255, 255, 255, .847);
+  --s-label-2: rgba(255, 255, 255, .549);
+  --s-label-3: rgba(255, 255, 255, .247);
+  --s-label-4: rgba(255, 255, 255, .098);
+  --s-separator: rgba(255, 255, 255, .098);
+  --s-titlebar-line: #000000;
+  --s-fill: rgba(255, 255, 255, .098);
+  --s-fill-2: rgba(255, 255, 255, .078);
+  --s-fill-3: rgba(255, 255, 255, .047);
+  --s-fill-4: rgba(255, 255, 255, .027);
+  --s-card: rgba(255, 255, 255, .049);
+  --s-hover: rgba(255, 255, 255, .08);
+  --s-pressed: rgba(255, 255, 255, .14);
+  --s-selection: #0059d1;
+  --s-selection-off: #464646;
+  --s-link: #419cff;
+  --s-red: #ff453a;
+  --s-orange: #ff9f0a;
+  --s-yellow: #ffd60a;
+  --s-green: #32d74b;
+  --s-mint: #63e6e2;
+  --s-teal: #6ac4dc;
+  --s-cyan: #5ac8f5;
+  --s-blue: #0a84ff;
+  --s-indigo: #5e5ce6;
+  --s-purple: #bf5af2;
+  --s-pink: #ff375f;
+  --s-brown: #ac8e68;
+  --s-gray: #98989d;
+}
+
+/* Cut: "Studio Matte" (linee_guida_estetica_studio_matte.md, values from Pick's Theme.swift): one dark,
+opaque theme of neutral greys (R = G = B). Planes: well 0.06 (timeline track, wells), window 0.09 (top bar,
+side panels, bottom bars), page 0.12 (work area, lists, modal panels), raised 0.165 (fields, secondary
+buttons, handles). Every 1 pt line is white 9 %. Text: strong .94, soft .68, quiet .44. No system blue:
+selections are flat white 12 % fills. The video viewer stays pure black. */
+:root, .dark-theme {
+  --m-well: #0f0f0f;
+  --m-window: #171717;
+  --m-page: #1f1f1f;
+  --m-raised: #2a2a2a;
+  --m-raised-hover: #333333;
+  --m-stripe: rgba(255, 255, 255, .02);
+  --m-selection: rgba(255, 255, 255, .12);
+  --m-line: rgba(255, 255, 255, .09);
+  --m-line-strong: rgba(255, 255, 255, .18);
+  --m-strong: #f0f0f0;
+  --m-soft: #adadad;
+  --m-quiet: #707070;
+  --m-positive: #6ba38a;
+  --m-caution: #c9a45c;
+  --m-danger: #c96a63;
+  --m-ease: cubic-bezier(.3, 0, .2, 1);
+}
+.dark-theme {
+  --s-window: var(--m-window);
+  --s-content: var(--m-page);
+  --s-row-alt: var(--m-stripe);
+  --s-label: var(--m-strong);
+  --s-label-2: var(--m-soft);
+  --s-label-3: var(--m-quiet);
+  --s-label-4: var(--m-line);
+  --s-separator: var(--m-line);
+  --s-titlebar-line: var(--m-line);
+  --s-fill: rgba(255, 255, 255, .10);
+  --s-fill-2: rgba(255, 255, 255, .07);
+  --s-fill-3: rgba(255, 255, 255, .04);
+  --s-fill-4: rgba(255, 255, 255, .03);
+  --s-card: rgba(255, 255, 255, .03);
+  --s-hover: rgba(255, 255, 255, .07);
+  --s-pressed: rgba(255, 255, 255, .12);
+  --s-selection: var(--m-selection);
+  --s-selection-off: var(--m-selection);
+  --s-accent: var(--m-strong);
+  --s-link: var(--m-strong);
+  --s-red: var(--m-danger);
+  --s-orange: var(--m-caution);
+  --s-green: var(--m-positive);
+  --s-toolbar-height: 40px;
+  --s-symbol-toolbar: 17px;        /* 14 pt symbol in a 30 pt round button (§5) */
+}
+
+/* Radix (dialogs, menus, portals): the same neutral greys. html + class beats Radix's own dark selectors. */
+html .dark-theme, html .radix-themes, html .dark {
+  --gray-1: var(--m-well);
+  --gray-2: var(--m-window);
+  --gray-3: var(--m-page);
+  --gray-4: var(--m-raised);
+  --gray-5: var(--m-raised-hover);
+  --gray-11: var(--m-soft);
+  --gray-12: var(--m-strong);
+  --color-background: var(--m-page);
+  --color-panel-solid: var(--m-page);
+  --color-surface: var(--m-raised);
+  --accent-9: var(--m-strong);
+  --accent-contrast: #121212;
+  --focus-8: var(--m-line-strong);
+  --red-9: var(--m-danger);
+  --red-10: var(--m-danger);
+  --red-11: var(--m-danger);
+  --orange-9: var(--m-caution);
+  --orange-10: var(--m-caution);
+  --green-11: var(--m-positive);
+  --blue-a8: var(--m-line-strong);
+  --blue-10: var(--m-strong);
+}
+
+/* text and symbols in the active window; one grey when the window is inactive (Tone in the Swift
+apps). Declared again under .dark-theme: a var() resolves where it is declared. */
+:root, .dark-theme {
+  --s-tone: var(--s-label);
+  --s-tone-2: var(--s-label-2);
+}
+.window-inactive, .window-inactive .dark-theme {
+  --s-tone: var(--s-label-2);
+  --s-tone-2: var(--s-label-2);
+}
+/* an inactive window: every tone becomes soft (Studio Matte keeps it readable on the dark planes) */
+.window-inactive .dark-theme, .dark-theme.window-inactive {
+  --s-tone: var(--m-soft);
+  --s-tone-2: var(--m-soft);
+}
+
+/* ---- text styles (SwiftUI on macOS) ---- */
+.s-body { font-size: 13px; }
+.s-callout { font-size: 12px; }
+.s-subheadline { font-size: 11px; }
+.s-caption { font-size: 10px; }
+.s-headline { font-size: 13px; font-weight: 600; }
+.s-title { font-size: 14px; font-weight: 600; }   /* Studio Matte: panel title / active file name, 14 semibold */
+.s-secondary { color: var(--s-label-2); }
+.s-tertiary { color: var(--s-label-3); }
+.s-digits { font-variant-numeric: tabular-nums; }
+/* one line, cut with an ellipsis: texts never wrap onto two lines */
+.s-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ---- borderless symbol buttons (toolbar, status bar, rows) ---- */
+.s-icon-button {
+  appearance: none;
+  background: none;
+  border: none;
+  margin: 0;
+  padding: 4px 7px;
+  border-radius: var(--s-radius-control);
+  color: var(--s-tone-2);
+  transition: background-color .1s ease-out, color .1s ease-out;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  font: inherit;
+}
+/* Studio Matte: symbol buttons rest in soft, hover is strong on white 10 %, pressed/on white 12 % */
+.s-icon-button:hover:not(:disabled) { background: rgba(255, 255, 255, .10); color: var(--s-tone); }
+.s-icon-button:active:not(:disabled) { background: var(--s-pressed); color: var(--s-tone); }
+.s-icon-button:disabled { color: var(--s-label-3); }
+/* Studio Matte: symbol buttons are round (26 pt inline, 30 pt in the top bar); a toggle that is on is strong */
+.s-icon-button { min-width: 26px; min-height: 26px; box-sizing: border-box; border-radius: 13px; }
+.s-icon-button[aria-pressed='true'] { color: var(--s-tone); }
+/* a toggle that is on shows the filled variant of its symbol (Pick), in the same colour: never blue */
+.s-icon-button[aria-disabled='true'] { color: var(--s-label-3); pointer-events: none; }
+/* symbols of one row of in-window controls (transport, list footer): 13 pt, Play 17 pt large */
+.s-icon-button.s-body-symbol { padding: 4px 6px; }
+.s-icon-button.s-text-button { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; min-width: 22px; min-height: 24px; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--s-tone-2); }
+.s-icon-button.s-text-button:hover:not(:disabled) { background: rgba(255, 255, 255, .07); }
+.s-icon-button.s-text-button:disabled { color: var(--s-label-3); }
+
+/* a row of controls with nothing to act on (no file): tertiary, like disabled buttons */
+.s-controls-off { pointer-events: none; }
+.s-controls-off .s-icon-button { color: var(--s-label-3); }
+.s-controls-off input { opacity: .5; }
+
+/* an editable timecode shown as plain text (no box); a faint fill only while editing */
+.s-timecode {
+  appearance: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--s-tone);
+  width: 92px;
+  height: 24px;
+  padding: 0 3px;
+  margin-top: 0;
+  margin-bottom: 0;
+  box-sizing: border-box;
+}
+.s-timecode, .s-timecode:focus, .s-timecode:focus-visible { border: none !important; outline: none !important; }
+.s-timecode { box-shadow: none; }
+/* while editing it is a Studio Matte field: raised fill, lineStrong edge, no blue ring */
+.s-timecode:focus { background: var(--m-raised); box-shadow: inset 0 0 0 1px var(--m-line-strong); }
+.s-timecode:disabled { color: var(--s-label-3); }
+
+/* controls drawn over the video, which is black in both themes: the dark labels */
+.s-on-video {
+  --s-tone: rgba(255, 255, 255, .847);
+  --s-tone-2: rgba(255, 255, 255, .549);
+  --s-label-3: rgba(255, 255, 255, .247);
+  --s-hover: rgba(255, 255, 255, .08);
+  --s-pressed: rgba(255, 255, 255, .14);
+}
+.window-inactive .s-on-video { --s-tone: rgba(255, 255, 255, .549); }
+/* no blue focus ring: a 1 pt lineStrong edge for keyboard focus only */
+.s-icon-button:focus-visible { outline: 1px solid var(--m-line-strong); outline-offset: -1px; }
+
+/* ---- borderless pop-up (status bar): label + chevrons, the native menu opens on click ---- */
+.s-popup {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  white-space: nowrap;
+  color: var(--s-tone-2);
+  cursor: default;
+}
+.s-popup:hover { background: var(--s-hover); color: var(--s-tone); }
+.s-popup select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font: inherit;
+  margin: 0;
+  cursor: default;
+}
+.s-popup:has(select:focus-visible) { outline: 1px solid var(--m-line-strong); }
+
+/* ---- faint panel (Morphit's Card) ---- */
+.s-card {
+  background: var(--s-card);
+  border-radius: var(--s-radius-card);
+  padding: 12px;
+}
+
+.s-separator-top { box-shadow: inset 0 .5px 0 var(--s-separator); }
+
+/* ---- push buttons, large (Exif's empty state): bordered and bordered prominent ---- */
+.s-button {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: none;
+  white-space: nowrap;
+  cursor: default;
+  color: var(--s-label);
+  background: #ffffff;
+  box-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 .5px 1.5px rgba(0, 0, 0, .14);
+}
+.s-button:active { filter: brightness(.94); }
+/* Studio Matte secondary button: raised fill, 1 pt line, strong text; hover raisedHover */
+.dark-theme .s-button {
+  background: var(--m-raised);
+  color: var(--m-strong);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--m-line);
+  transition: background-color .12s ease-out;
+}
+.dark-theme .s-button:hover { background: var(--m-raised-hover); }
+.dark-theme .s-button:active { filter: none; background: var(--m-raised-hover); }
+/* default button: neutral, never the system blue (Watermark's NeutralDefaultButton: primary fill, window-colour text) */
+/* Studio Matte primary button: strong fill, #121212 text, pure white on hover; same in an inactive window */
+.s-button.s-prominent, .dark-theme .s-button.s-prominent { background: var(--m-strong); color: #121212; box-shadow: none; }
+.dark-theme .s-button.s-prominent:hover { background: #ffffff; }
+.s-button:focus-visible { outline: 1px solid var(--m-line-strong); outline-offset: 1px; }

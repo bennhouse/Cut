@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction, CSSProperties, ReactNode, ChangeEventHandler, DragEventHandler } from 'react';
-import { memo, useState, useMemo, useCallback } from 'react';
+import { lazy, memo, Suspense, useState, useMemo, useCallback } from 'react';
 
 import { FaImage, FaPaperclip, FaVideo, FaVideoSlash, FaFileImport, FaVolumeUp, FaVolumeMute, FaBan, FaFileExport, FaBook, FaInfoCircle, FaFilter, FaEye, FaEdit, FaTrash, FaSortNumericDown, FaSortNumericUp, FaHamburger, FaMap, FaLanguage, FaUndo } from './icons';
 import { GoFileBinary } from './icons';
@@ -28,7 +28,6 @@ import type { ContentDispositionOptions, FileParams, FilesMeta, FormatTimecode, 
 import Button, { DialogButton } from './components/Button';
 import styles from './StreamsSelector.module.css';
 import Json5Dialog from './components/Json5Dialog';
-import GpsMap from './components/GpsMap';
 import Switch from './components/Switch';
 import type { ConfirmDialog } from './components/GenericDialog';
 import { basename } from './util/path';
@@ -44,7 +43,7 @@ type ResetParams = (path: string, streamId?: number) => void;
 
 // highlighted when there are changes
 function EditButton({ title, onClick, highlighted }: { title: string, onClick: () => void, highlighted: boolean }) {
-  return <Button title={title} onClick={onClick}><FaEdit style={{ verticalAlign: 'middle', color: highlighted ? 'var(--accent-11)' : undefined }} /></Button>;
+  return <Button title={title} onClick={onClick}><FaEdit style={{ verticalAlign: 'middle', color: highlighted ? 'var(--m-strong)' : undefined }} /></Button>;
 }
 
 // Without streamId: resets the file's own params (not its tracks). Keeps disposition (see hasStreamEdits)
@@ -67,6 +66,9 @@ interface EditingStream {
   streamId: number;
   path: string;
 }
+
+// Cut: the map (leaflet) loads only when a GPS track is shown, not at every start
+const GpsMap = lazy(() => import('./components/GpsMap'));
 
 const getStreamDispositionsObj = (stream: FFprobeStream) => (stream?.disposition || {});
 
@@ -97,7 +99,7 @@ function useCommonTagInfo(): TagInfo {
   }), [t]);
 }
 
-function ActionCallout({ color, style, text, actionText, onAction }: { color: 'amber' | 'blue', style?: CSSProperties, text: string, actionText: string, onAction: () => void }) {
+function ActionCallout({ color, style, text, actionText, onAction }: { color: 'amber' | 'gray', style?: CSSProperties, text: string, actionText: string, onAction: () => void }) {
   return (
     <Callout.Root size="1" color={color} style={style}>
       <Callout.Icon><FaInfoCircle /></Callout.Icon>
@@ -485,7 +487,7 @@ const EditStreamDialog = memo(({ editingStream: { streamId: editingStreamId, pat
 
                         {suggestHvc1 && (
                           <ActionCallout
-                            color="blue"
+                            color="gray"
                             style={{ marginTop: '.5em' }}
                             text={t('Apple devices (QuickTime, Safari, iOS) require the "{{tag}}" codec tag to play HEVC in MP4/MOV.', { tag: 'hvc1' })}
                             actionText={t('Use "{{tag}}"', { tag: 'hvc1' })}
@@ -678,7 +680,7 @@ const Stream = memo(({ filePath, stream, onToggle, toggleCopyStreamIds, copyStre
                         <Trans>GPS track</Trans>
                       </Dialog.Title>
 
-                      <GpsMap filePath={filePath} streamIndex={stream.index} />
+                      <Suspense fallback={null}><GpsMap filePath={filePath} streamIndex={stream.index} /></Suspense>
                     </Dialog.Content>
                   </Dialog.Portal>
                 </Dialog.Root>
@@ -714,7 +716,7 @@ function FileHeading({ path, format, onEditClick, edited, toggleCopyAllStreams, 
   const { t } = useTranslation();
 
   return (
-    <div style={{ display: 'flex', marginBottom: '.2em', borderBottom: '1px solid var(--gray-7)' }}>
+    <div style={{ display: 'flex', marginBottom: '.2em', borderBottom: '1px solid var(--m-line)' }}>
       <div title={path} style={{ wordBreak: 'break-all', marginRight: '1em', fontWeight: 'bold' }}>{basename(path)}</div>
 
       <div style={{ flexGrow: 1 }} />

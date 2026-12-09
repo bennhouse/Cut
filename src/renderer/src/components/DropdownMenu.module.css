@@ -1,14 +1,13 @@
 .DropdownMenuContent {
 	font-size: .9em;
-  color: var(--gray-12);
+  /* Studio Matte popup: page plane, corners 12 (8 for a small menu), lineStrong edge, black shadow */
+  color: var(--m-strong);
 	min-width: 10em;
-  border: .1em solid var(--gray-3);
-	background-color: var(--gray-1);
-	border-radius: .3em;
-	padding: .2em;
-	box-shadow:
-		0px 1em 3.8em -1em rgba(22, 23, 24, 0.35),
-		0px 1em 2em -1.5em rgba(22, 23, 24, 0.2);
+  border: 1px solid rgba(255, 255, 255, .16);
+	background-color: var(--m-page);
+	border-radius: 8px;
+	padding: 4px;
+	box-shadow: 0 10px 48px rgba(0, 0, 0, .55);
 	animation-duration: 400ms;
 	animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 	will-change: transform, opacity;
@@ -31,25 +30,27 @@
 	display: flex;
 	align-items: center;
 	padding: .5em .8em;
-  border-radius: .3em;
+  border-radius: 5px;
 	position: relative;
 	user-select: none;
 	outline: none;
 }
-.DropdownMenuItem[data-disabled],
+.DropdownMenuItem[data-disabled] {
+  color: var(--m-quiet);
+}
 .DropdownMenuItem[data-highlighted] {
-  background-color: var(--gray-3);
-  cursor: pointer;
+  background-color: rgba(255, 255, 255, .07);
+  cursor: default;
 }
 
 .DropdownMenuSeparator {
-	height: .1em;
-	background-color: var(--gray-3);
+	height: 1px;
+	background-color: var(--m-line);
 	margin: .1em .5em;
 }
 
 .DropdownMenuArrow {
-	fill: var(--gray-3);
+	fill: var(--m-page);
 }
 
 @keyframes slideUpAndFade {

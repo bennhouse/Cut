@@ -1,24 +1,25 @@
 .wrapper {
-  background: var(--white-a4);
+  background: rgba(0, 0, 0, .48);
 }
 
 :global(.dark-theme) .wrapper {
-  background: var(--black-a4);
+  background: rgba(0, 0, 0, .48);
 }
 
 .loader-box {
   max-width: 16em;
   min-width: 13em;
-  border-radius: 1.5em;
+  border-radius: 12px;
   padding: 2.5% 1% 1.7% 1%;
-  color: white;
-  font-size: 14px;
+  color: #f0f0f0;
+  font-size: 13px;
   display: flex;
   flex-direction: column;
   align-items: center;
 
-  background: var(--black-a6);
-  box-shadow: var(--black-a6) 0 0 .7em 0;
-  border: 1px solid var(--white-a5);
-  backdrop-filter: blur(7px);
+  /* Studio Matte floating panel: dark blur under a very dark veil, lineStrong edge, deep soft shadow */
+  background: rgba(20, 20, 20, .68);
+  box-shadow: 0 8px 40px rgba(0, 0, 0, .5);
+  border: 1px solid rgba(255, 255, 255, .15);
+  backdrop-filter: blur(20px) saturate(0%);
 }

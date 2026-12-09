@@ -125,12 +125,9 @@ function PlaybackStreamSelector({
         </motion.div>
       )}
 
-      <MdSubtitles
-        size={18}
-        role="button"
-        style={{ margin: '0 7px', color: 'var(--gray-12)', opacity: 0.7 }}
-        onClick={onIconClick}
-      />
+      <button type="button" className="s-icon-button s-body-symbol" title={t('Tracks to play')} aria-label={t('Tracks to play')} onClick={(e) => { e.currentTarget.blur(); onIconClick(); }}>
+        <MdSubtitles size="var(--s-symbol-body)" />
+      </button>
     </>
   );
 }

@@ -5,7 +5,7 @@ import { t } from 'i18next';
 
 import { homepageUrl, getReleaseUrl, licensesUrl, thanksUrl, usageUrl, faqUrl, troubleshootingUrl, featureRequestUrl, githubUrl } from '../common/constants.js';
 import { logFilePath } from './logger.js';
-import { getConfigPath } from './configStore.js';
+import { getConfigPath, get as getConfig } from './configStore.js';
 
 
 // menu-safe i18n.t:
@@ -410,6 +410,15 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
     {
       label: esc(t('View')),
       submenu: [
+        // Cut: play the proxy (found next to the original) instead of the original; the choice is saved
+        {
+          id: 'previewProxy',
+          type: 'checkbox' as const,
+          label: esc(t('Show Proxy')),
+          checked: getConfig('previewProxy'),
+          click() { mainWindow.webContents.send('toggleProxy'); },
+        },
+        { type: 'separator' as const },
         ...(process.platform === 'win32' ? [
           { role: 'minimize' as const, label: esc(t('Minimize')) },
           { role: 'zoom' as const, label: esc(t('Maximize')) },

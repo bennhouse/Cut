@@ -10,17 +10,10 @@ import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-ki
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 
 import BatchFile from './BatchFile';
-import { controlsBackground, darkModeTransition, primaryColor } from '../colors';
+import { controlsBackground } from '../colors';
 import type { BatchFile as BatchFileType } from '../types';
 import useUserSettings from '../hooks/useUserSettings';
 
-
-const iconStyle = {
-  flexShrink: 0,
-  color: 'var(--gray-12)',
-  cursor: 'pointer',
-  padding: '.2em .3em',
-};
 
 function BatchFilesList({ selectedBatchFiles, filePath, width, batchFiles, setBatchFiles, onBatchFileSelect, batchListRemoveFile, closeBatch, onMergeFilesClick, onBatchConvertToSupportedFormatClick, onDrop }: {
   selectedBatchFiles: string[],
@@ -82,7 +75,7 @@ function BatchFilesList({ selectedBatchFiles, filePath, width, batchFiles, setBa
   return (
     <motion.div
       className="no-user-select"
-      style={{ width, background: controlsBackground, color: 'var(--gray-12)', borderRight: '1px solid var(--gray-7)', transition: darkModeTransition, display: 'flex', flexDirection: 'column', overflowY: 'hidden', overflowX: 'hidden', resize: 'horizontal' }}
+      style={{ width, background: controlsBackground, color: 'var(--m-strong)', borderRight: '1px solid var(--m-line)', display: 'flex', flexDirection: 'column', overflowY: 'hidden', overflowX: 'hidden', resize: 'horizontal' }}
       initial={{ x: -width }}
       animate={{ x: 0 }}
       exit={{ x: -width }}
@@ -92,10 +85,11 @@ function BatchFilesList({ selectedBatchFiles, filePath, width, batchFiles, setBa
       <div style={{ paddingBottom: '.5em', paddingTop: 0, paddingLeft: '.5em', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '.2em' }}>
         <div style={{ fontSize: '.8em' }}>{t('Batch file list')}{batchFiles.length > 0 && ` (${batchFiles.length})`}</div>
         <div style={{ flexGrow: 1 }} />
-        <FaHatWizard role="button" title={`${t('Convert to supported format')}...`} style={iconStyle} onClick={onBatchConvertToSupportedFormatClick} />
-        <SortIcon role="button" title={t('Sort items')} style={iconStyle} onClick={onSortClick} />
-        <AiOutlineMergeCells className={simpleMode ? 'export-animation' : undefined} role="button" title={`${t('Merge/concatenate files')}...`} style={{ ...iconStyle, color: 'white', background: primaryColor, borderRadius: '.5em' }} onClick={onMergeFilesClick} />
-        <FaTimes role="button" title={t('Close batch')} style={{ ...iconStyle, fontSize: '1.1em', color: 'var(--gray-11)' }} onClick={closeBatch} />
+        {/* Cut: borderless 13 pt symbols like the segment list's footer, no blue button */}
+        <button type="button" className="s-icon-button s-body-symbol" title={`${t('Convert to supported format')}...`} aria-label={t('Convert to supported format')} onClick={(e) => { e.currentTarget.blur(); onBatchConvertToSupportedFormatClick(); }}><FaHatWizard size="var(--s-symbol-body)" /></button>
+        <button type="button" className="s-icon-button s-body-symbol" title={t('Sort items')} aria-label={t('Sort items')} onClick={(e) => { e.currentTarget.blur(); onSortClick(); }}><SortIcon size="var(--s-symbol-body)" /></button>
+        <button type="button" className={`s-icon-button s-body-symbol${simpleMode ? ' export-animation' : ''}`} title={`${t('Merge/concatenate files')}...`} aria-label={t('Merge/concatenate files')} onClick={(e) => { e.currentTarget.blur(); onMergeFilesClick(); }}><AiOutlineMergeCells size="var(--s-symbol-body)" /></button>
+        <button type="button" className="s-icon-button s-body-symbol" title={t('Close batch')} aria-label={t('Close batch')} onClick={(e) => { e.currentTarget.blur(); closeBatch(); }}><FaTimes size="var(--s-symbol-body)" /></button>
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd} onDragStart={handleDragStart} modifiers={[restrictToVerticalAxis]}>

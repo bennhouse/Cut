@@ -5,21 +5,22 @@
 */
 
 .DialogOverlay {
-	background-color: var(--black-a6);
+	/* Studio Matte: the whole window darkened with black 48 % */
+	background-color: rgba(0, 0, 0, .48);
 	position: fixed;
 	inset: 0;
 
 	&[data-state="open"] {
-		animation: overlayShow 500ms cubic-bezier(0.16, 1, 0.3, 1);
+		animation: overlayShow 220ms cubic-bezier(.3, 0, .2, 1);
 	}
 
 	&[data-state="closed"] {
-		animation: overlayHide 500ms cubic-bezier(0.16, 1, 0.3, 1);
+		animation: overlayHide 220ms cubic-bezier(.3, 0, .2, 1);
 	}
 }
 
 :global(.dark-theme) .DialogOverlay {
-	background-color: var(--black-a8);
+	background-color: rgba(0, 0, 0, .48);
 }
 
 .DialogContent {
@@ -34,25 +35,25 @@
 	max-width: 90vw;
 	max-height: 85vh;
 
-	/* Cut: a macOS panel: solid window colour, hairline border, large soft shadow */
-	border: .5px solid var(--cut-hairline);
-  background: var(--cut-panel);
-  color: var(--gray-12);
+	/* Cut: Studio Matte modal panel: page plane, corners 12, 1 pt lineStrong edge, black 55 % shadow r24 y10 */
+	border: 1px solid rgba(255, 255, 255, .16);
+  background: var(--m-page);
+  color: var(--m-strong);
   border-radius: 12px;
   padding: 1.7em;
-  box-shadow: 0 1.2em 3.5em rgba(0, 0, 0, .3), 0 0 0 .5px rgba(0, 0, 0, .1);
+  box-shadow: 0 10px 48px rgba(0, 0, 0, .55);
 
 	&[data-state="open"] {
-		animation: contentShow 150ms cubic-bezier(0.16, 1, 0.3, 1);
+		animation: contentShow 220ms cubic-bezier(.3, 0, .2, 1);
 	}
 
 	&[data-state="closed"] {
-		animation: contentHide 150ms cubic-bezier(0.16, 1, 0.3, 1);
+		animation: contentHide 220ms cubic-bezier(.3, 0, .2, 1);
 	}
 }
 
 :global(.dark-theme) .DialogContent {
-  box-shadow: 0 1.2em 3.5em rgba(0, 0, 0, .55), 0 0 0 .5px rgba(255, 255, 255, .08);
+  box-shadow: 0 10px 48px rgba(0, 0, 0, .55);
 }
 
 .DialogContent:focus {
@@ -62,18 +63,20 @@
 .DialogTitle {
 	margin-top: 0;
 	margin-bottom: .5em;
-	font-weight: 500;
-	font-size: 1.3em;
-	padding-bottom: .3em;
-  border-bottom: .1em solid var(--black-a3);
+	/* Studio Matte: 18 semibold, a 1 pt line below */
+	font-weight: 600;
+	font-size: 18px;
+	padding-bottom: .4em;
+  border-bottom: 1px solid var(--m-line);
 }
 
 :global(.dark-theme) .DialogTitle {
-  border-bottom: .1em solid var(--white-a4);
+  border-bottom: 1px solid var(--m-line);
 }
 
 .DialogDescription {
 	margin-bottom: 1em;
+	color: var(--m-soft);
 }
 
 @keyframes overlayShow {

@@ -13,7 +13,9 @@ const { i18n: { commonI18nOptions, loadPath, addPath } } = remote.require('./ind
 
 // https://github.com/i18next/react-i18next/blob/master/example/react/src/i18n.js
 // https://github.com/i18next/i18next/issues/869
-i18n
+// Cut: the first render waits for this (index.tsx), so that useTranslation never suspends: a suspended
+// first render costs React 19's 300 ms reveal throttle before anything appears (measured 2026-12-03)
+export const i18nReady = i18n
   .use(Backend)
   .use({ type: 'languageDetector', async: false, detect: () => app.getLocale() })
   .use(initReactI18next)

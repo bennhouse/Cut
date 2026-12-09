@@ -2,30 +2,28 @@ import { memo, useCallback, useMemo } from 'react';
 import type { MotionStyle } from 'motion/react';
 import { motion, AnimatePresence } from 'motion/react';
 import { FaSave, FaTrashAlt } from './icons';
-import type { ColorInstance } from 'color';
 
 import useUserSettings from './hooks/useUserSettings';
-import { useSegColors } from './contexts';
 import type { FormatTimecode, StateSegment } from './types';
 
 
-const markerButtonStyle: React.CSSProperties = { fontSize: 10, minWidth: 0, letterSpacing: '-.1em', color: 'white' };
+const markerButtonStyle: React.CSSProperties = { fontSize: 10, minWidth: 0, letterSpacing: '-.1em', color: 'var(--m-strong)' };
 
 function Marker({
-  seg, segNum, color, isActive, selected, onClick, getTimePercent, formatTimecode,
+  seg, segNum, isActive, selected, onClick, getTimePercent, formatTimecode,
 }: {
   seg: StateSegment,
   segNum: number,
-  color: ColorInstance,
   isActive: boolean,
   selected: boolean,
   onClick: () => void,
   getTimePercent: (a: number) => string,
   formatTimecode: FormatTimecode,
 }) {
-  const { darkMode, prefersReducedMotion, springAnimation } = useUserSettings();
+  const { prefersReducedMotion, springAnimation } = useUserSettings();
 
-  const pinColor = darkMode ? color.saturate(0.2).lightness(40).string() : color.desaturate(0.2).lightness(50).string();
+  // Cut: Studio Matte: neutral pins (the colour stays in the video), a raised disc, strong edge when current
+  const pinColor = isActive ? 'var(--m-raised-hover)' : 'var(--m-raised)';
 
   const title = useMemo(() => {
     const parts = [formatTimecode({ seconds: seg.start, shorten: true })];
@@ -45,12 +43,9 @@ function Marker({
   }), [getTimePercent, seg.start]);
 
   const borderColor = useMemo(() => {
-    if (isActive) {
-      if (darkMode) return 'rgba(255,255,255,0.5)';
-      return 'rgba(0,0,0,0.5)';
-    }
-    return 'rgba(0,0,0,0)';
-  }, [darkMode, isActive]);
+    if (isActive) return 'var(--m-strong)';
+    return 'var(--m-line-strong)';
+  }, [isActive]);
 
   const segNumStyle = useMemo<React.CSSProperties>(() => ({
     borderRadius: '50%', backgroundColor: pinColor, width: 14, height: 14, marginLeft: -7, flexShrink: 0, textAlign: 'center', border: `1px solid ${borderColor}`,
@@ -80,11 +75,10 @@ function Marker({
 }
 
 function Segment({
-  seg, segNum, color, isActive, selected, onClick, getTimePercent, formatTimecode, invertCutSegments,
+  seg, segNum, isActive, selected, onClick, getTimePercent, formatTimecode, invertCutSegments,
 }: {
   seg: Omit<StateSegment, 'end'> & { end: number },
   segNum: number,
-  color: ColorInstance,
   isActive: boolean,
   selected: boolean,
   onClick: () => void,
@@ -92,36 +86,32 @@ function Segment({
   formatTimecode: FormatTimecode,
   invertCutSegments: boolean,
 }) {
-  const { darkMode, prefersReducedMotion, springAnimation } = useUserSettings();
+  const { prefersReducedMotion, springAnimation } = useUserSettings();
   const { name } = seg;
 
+  // Cut: Studio Matte timeline (§9): neutral segments, the colour stays in the video. The current segment
+  // is delimited by sharp In/Out handles in strong (6 pt, corners 3); the others by a 1 pt lineStrong edge.
   const border = useMemo(() => {
-    const horizontalBorderWidth = '1px';
-    const verticalBorderWidth = '1.5px';
-
     if (isActive) {
-      const horizontalColor = darkMode ? color.desaturate(0.1).lightness(60) : color.desaturate(0.2).lightness(40);
-      const verticalColor = darkMode ? color.desaturate(0.1).lightness(90) : color.desaturate(0.2).lightness(10);
       return {
-        horizontal: `${horizontalBorderWidth} solid ${horizontalColor.string()}`,
-        vertical: `${verticalBorderWidth} solid ${verticalColor.string()}`,
+        horizontal: '1px solid var(--m-line-strong)',
+        vertical: '6px solid var(--m-strong)',
       };
     }
-
     return {
-      horizontal: `${horizontalBorderWidth} solid transparent`,
-      vertical: `${verticalBorderWidth} solid transparent`,
+      horizontal: '1px solid transparent',
+      vertical: '1px solid var(--m-line-strong)',
     };
-  }, [darkMode, isActive, color]);
+  }, [isActive]);
 
+  // white fills that overlap readably: current 16 %, selected 10 %, not exported 4 %
   const backgroundColor = useMemo(() => {
-    // we use both transparency and lightness, so that segments can be visible when overlapping
-    if (invertCutSegments || !selected) return darkMode ? color.desaturate(0.3).lightness(30).alpha(0.5).string() : color.desaturate(0.3).lightness(70).alpha(0.5).string();
-    if (isActive) return darkMode ? color.saturate(0.2).lightness(60).alpha(0.7).string() : color.saturate(0.2).lightness(40).alpha(0.8).string();
-    return darkMode ? color.desaturate(0.2).lightness(50).alpha(0.7).string() : color.lightness(35).alpha(0.6).string();
-  }, [darkMode, invertCutSegments, isActive, color, selected]);
+    if (invertCutSegments || !selected) return 'rgba(255, 255, 255, 0.04)';
+    if (isActive) return 'rgba(255, 255, 255, 0.16)';
+    return 'rgba(255, 255, 255, 0.10)';
+  }, [invertCutSegments, isActive, selected]);
 
-  const vertBorderRadius = 5;
+  const vertBorderRadius = 3;
 
   const title = useMemo(() => {
     const parts = [
@@ -145,7 +135,7 @@ function Segment({
       justifyContent: 'space-between',
       originX: 0,
       boxSizing: 'border-box',
-      color: 'white',
+      color: 'var(--m-strong)',
       overflow: 'hidden',
 
       borderLeft: border.vertical,
@@ -183,7 +173,7 @@ function Segment({
             exit={{ scale: 0 }}
             style={{ flexShrink: 1 }}
           >
-            <FaTrashAlt style={{ display: 'block', width: '100%', minWidth: '.4em', color: 'white', marginRight: '.1em' }} />
+            <FaTrashAlt style={{ display: 'block', width: '100%', minWidth: '.4em', color: 'var(--m-soft)', marginRight: '.1em' }} />
           </motion.div>
         )}
         {!invertCutSegments && !seg.name && (
@@ -193,7 +183,7 @@ function Segment({
             exit={{ scale: 0 }}
             style={{ flexShrink: 1 }}
           >
-            <FaSave style={{ display: 'block', width: '100%', minWidth: '.4em', color: 'white', marginRight: '.1em' }} />
+            <FaSave style={{ display: 'block', width: '100%', minWidth: '.4em', color: 'var(--m-soft)', marginRight: '.1em' }} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -219,20 +209,16 @@ function SegmentOrMarker({
   formatTimecode: FormatTimecode,
   selected: boolean,
 }) {
-  const { getSegColor } = useSegColors();
-
-  const segColor = useMemo(() => getSegColor(seg), [getSegColor, seg]);
-
   const getTimePercent = (t: number) => `${(t / fileDurationNonZero) * 100}%`;
 
   const onThisSegClick = useCallback(() => onSegClick(segNum), [onSegClick, segNum]);
 
   if (seg.end != null) {
-    return <Segment seg={seg as Omit<StateSegment, 'end'> & { end: number }} segNum={segNum} color={segColor} selected={selected} isActive={isActive} onClick={onThisSegClick} getTimePercent={getTimePercent} formatTimecode={formatTimecode} invertCutSegments={invertCutSegments} />;
+    return <Segment seg={seg as Omit<StateSegment, 'end'> & { end: number }} segNum={segNum} selected={selected} isActive={isActive} onClick={onThisSegClick} getTimePercent={getTimePercent} formatTimecode={formatTimecode} invertCutSegments={invertCutSegments} />;
   }
 
   return (
-    <Marker seg={seg} segNum={segNum} color={segColor} selected={selected} isActive={isActive} onClick={onThisSegClick} getTimePercent={getTimePercent} formatTimecode={formatTimecode} />
+    <Marker seg={seg} segNum={segNum} selected={selected} isActive={isActive} onClick={onThisSegClick} getTimePercent={getTimePercent} formatTimecode={formatTimecode} />
   );
 }
 

@@ -161,7 +161,9 @@ function getSavedBounds() {
   };
 }
 
-const getBackgroundColor = () => (nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ececec');
+// Cut: the window colour AppKit draws for a window (renderer/src/suite.css)
+// Cut: "Studio Matte" (linee_guida_estetica_studio_matte.md): always dark, the window plane is white 0.09
+const getBackgroundColor = () => '#171717';
 
 function createWindow() {
   const savedBounds = getSavedBounds();
@@ -177,10 +179,11 @@ function createWindow() {
       preload: fileURLToPath(new URL('../preload/index.cjs', import.meta.url)),
     },
     backgroundColor: getBackgroundColor(),
-    // Cut: macOS window, the top bar sits in the title bar beside the traffic lights.
+    // Cut: no title bar, a 40 pt top bar takes its place (Studio Matte §5): the traffic lights 14 pt from
+    // the left edge, their centre 20 pt from the top (the 14 pt buttons start at 13), as in Pick
     ...(isMac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 13 } } : {}),
-    minWidth: 300,
-    minHeight: 300,
+    minWidth: 760, // Cut: the toolbar, the transport row and the status bar fit on one line each
+    minHeight: 480,
     // Cut: hidden until the interface has painted its first frame, so the window never shows
     // an empty (black) page while the renderer starts
     show: false,
@@ -204,17 +207,22 @@ function createWindow() {
   const snapshotDir = (argv['cutSnapshot'] as string | undefined) ?? process.env['CUT_SNAPSHOT'];
   if (snapshotDir) {
     void mkdir(snapshotDir, { recursive: true });
+    // CUT_SNAPSHOT_MS=<ms> under 1000: a numbered burst (window-0001.png, …) to see short-lived states
+    const snapshotMs = Number(process.env['CUT_SNAPSHOT_MS'] ?? 1000);
+    let snapshotCount = 0;
     setInterval(() => {
       if (mainWindow == null || mainWindow.isDestroyed()) return;
+      snapshotCount += 1;
+      const name = snapshotMs < 1000 ? `window-${String(snapshotCount).padStart(4, '0')}.png` : 'window.png';
       mainWindow.webContents.capturePage()
-        .then((image) => writeFile(join(snapshotDir, 'window.png'), image.toPNG()))
+        .then((image) => writeFile(join(snapshotDir, name), image.toPNG()))
         .catch((err: unknown) => logger.warn('snapshot failed', err));
       if (settingsWindow != null && !settingsWindow.isDestroyed()) {
         settingsWindow.webContents.capturePage()
           .then((image) => writeFile(join(snapshotDir, 'settings.png'), image.toPNG()))
           .catch((err: unknown) => logger.warn('snapshot failed', err));
       }
-    }, 1000);
+    }, snapshotMs);
   }
 
   remote.enable(mainWindow.webContents);
@@ -324,6 +332,31 @@ async function openExternal(url: string) {
   }
   await shell.openExternal(url);
 }
+
+// Cut: the renderers run with Node integration, so they never load anything but the app's own page:
+// links that would navigate a window or open a new one go to the default browser (http/https only),
+// everything else is refused (a link or URL dropped on the window, a stray window.open).
+function isOwnPage(url: string) {
+  if (isDev) return url.startsWith('http://localhost:3001');
+  // Only the app's own renderer page (any hash/query), never other local files
+  const own = pathToFileURL(join(app.getAppPath(), 'out/renderer/index.html')).href;
+  return url.split(/[#?]/, 1)[0] === own;
+}
+function openOutside(url: string) {
+  if (/^https?:\/\//i.test(url)) openExternal(url).catch((err: unknown) => logger.error('openExternal failed', err));
+  else logger.warn('Blocked navigation to', url);
+}
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('will-navigate', (event, url) => {
+    if (isOwnPage(url)) return;
+    event.preventDefault();
+    openOutside(url);
+  });
+  contents.setWindowOpenHandler(({ url }) => {
+    openOutside(url);
+    return { action: 'deny' };
+  });
+});
 
 function updateMenu() {
   assert.ok(mainWindow);
@@ -466,6 +499,7 @@ async function init() {
       for (const win of BrowserWindow.getAllWindows()) {
         if (win.webContents !== e.sender) win.webContents.send('configChanged', key);
       }
+      if (key === 'previewProxy') updateMenu(); // the View ▸ Show Proxy check
     });
     // buttons in the settings window that open something in the main window
     ipcMain.on('settingsAction', (_e, action: string, arg: unknown) => {
@@ -495,7 +529,7 @@ async function init() {
     // https://www.electronjs.org/docs/latest/tutorial/dark-mode
     // also affects what `prefers-color-scheme` reports in the renderer
     // Cut: always the system appearance (there is no theme choice)
-    nativeTheme.themeSource = 'system';
+    nativeTheme.themeSource = 'dark';
     nativeTheme.on('updated', () => mainWindow?.setBackgroundColor(getBackgroundColor()));
 
     logger.info('CLI arguments', argv);

@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback, useMemo, useSyncExternalStore } from 'react';
+import type { SetStateAction } from 'react';
 import i18n from 'i18next';
 import type { Transition } from 'motion/react';
 
@@ -121,8 +122,10 @@ export default function useUserSettingsRoot() {
   useEffect(() => safeSetConfig({ exportConfirmEnabled }), [exportConfirmEnabled]);
   const [segmentsToChapters, setSegmentsToChapters] = useState(safeGetConfigInitial('segmentsToChapters'));
   useEffect(() => safeSetConfig({ segmentsToChapters }), [segmentsToChapters]);
-  const [simpleMode, setSimpleMode] = useState(safeGetConfigInitial('simpleMode'));
-  useEffect(() => safeSetConfig({ simpleMode }), [simpleMode]);
+  // Cut: one view only (no simple/advanced mode): always the full interface
+  const simpleMode = false;
+  const setSimpleMode = useCallback((_value: SetStateAction<boolean>) => undefined, []);
+  useEffect(() => safeSetConfig({ simpleMode: false }), []);
   const [cutFileTemplate, setCutFileTemplate] = useState(safeGetConfigInitial('outSegTemplate'));
   useEffect(() => safeSetConfig({ outSegTemplate: cutFileTemplate }), [cutFileTemplate]);
   const [cutMergedFileTemplate, setCutMergedFileTemplate] = useState(safeGetConfigInitial('mergedFileTemplate'));
@@ -207,6 +210,8 @@ export default function useUserSettingsRoot() {
   useEffect(() => safeSetConfig({ reducedMotion }), [reducedMotion]);
   const [ffmpegHwaccel, setFfmpegHwaccel] = useState(safeGetConfigInitial('ffmpegHwaccel'));
   useEffect(() => safeSetConfig({ ffmpegHwaccel }), [ffmpegHwaccel]);
+  const [previewProxy, setPreviewProxy] = useState(safeGetConfigInitial('previewProxy'));
+  useEffect(() => safeSetConfig({ previewProxy }), [previewProxy]);
 
 
   const resetKeyBindings = useCallback(() => {
@@ -298,6 +303,7 @@ export default function useUserSettingsRoot() {
       keyframesEnabled: setKeyframesEnabled,
       reducedMotion: setReducedMotion,
       ffmpegHwaccel: setFfmpegHwaccel,
+      previewProxy: setPreviewProxy,
     };
     const onChanged = (_e: unknown, key: keyof Config) => setters[key]?.(safeGetConfig(key) as never);
     ipcRenderer.on('configChanged', onChanged);
@@ -308,8 +314,8 @@ export default function useUserSettingsRoot() {
   // note: main sets nativeTheme.themeSource from `theme`, and it must be 'system' for prefers-color-scheme to report the OS theme
   const systemDarkMode = useSyncExternalStore(subscribeSystemDarkMode, () => darkModeMediaQuery.matches);
 
-  // Cut: always the system appearance; the stored `theme` is ignored
-  const darkMode = systemDarkMode;
+  // Cut: "Full Black": always dark, whatever the system appearance (the stored `theme` is ignored)
+  const darkMode = systemDarkMode || true;
 
   const prefersReducedMotion = useMemo(() => {
     if (reducedMotion !== 'user') return reducedMotion === 'always';
@@ -414,6 +420,7 @@ export default function useUserSettingsRoot() {
     keyframesEnabled,
     reducedMotion,
     ffmpegHwaccel,
+    previewProxy,
   };
 
   return {
@@ -499,6 +506,7 @@ export default function useUserSettingsRoot() {
     prefersReducedMotion,
     setReducedMotion,
     setFfmpegHwaccel,
+    setPreviewProxy,
   };
 }
 

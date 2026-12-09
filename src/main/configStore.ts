@@ -108,8 +108,10 @@ const defaults: Config = {
   enableSmartCut: false,
   timecodeFormat: 'timecodeWithDecimalFraction',
   invertCutSegments: false,
-  autoExportExtraStreams: true,
-  exportConfirmEnabled: true,
+  // Cut: data tracks FFmpeg can't cut (Sony rtmd, GoPro GPS…) are left out, not written to separate files
+  autoExportExtraStreams: false,
+  // Cut: Export exports straight away; the options sheet opens with ⌥-click or … ▸ Export with Options
+  exportConfirmEnabled: false,
   askBeforeClose: false,
   enableImportChapters: 'ask',
   enableAskForFileOpenAction: true,
@@ -147,7 +149,8 @@ const defaults: Config = {
   customFfPath: undefined,
   lastDialogDir: undefined,
   storeProjectInWorkingDir: true,
-  enableOverwriteOutput: true,
+  // Cut: never replace an existing file without asking
+  enableOverwriteOutput: false,
   mouseWheelZoomModifierKey: 'ctrl',
   mouseWheelFrameSeekModifierKey: 'alt',
   mouseWheelKeyframeSeekModifierKey: 'shift',
@@ -174,6 +177,7 @@ const defaults: Config = {
   keyframesEnabled: true,
   reducedMotion: 'user',
   ffmpegHwaccel: 'none',
+  previewProxy: true,
 };
 
 const configFileName = 'config.json'; // note: this is also hard-coded inside electron-store
@@ -281,6 +285,16 @@ export async function init({ customConfigDir }: { customConfigDir: string | unde
     store.delete('customOutDir');
     set('recentCustomOutDirs', [customOutDir]);
     set('enableCustomOutDir', customOutDir != null);
+  }
+
+  // Cut (2026-11-28): direct export by default, as a copy identical to the original, only cut:
+  // the new defaults above, applied once to configs saved before them
+  if (store.get('cutDirectExportDefaults') == null) {
+    logger.info('Cut: applying the direct export defaults');
+    set('exportConfirmEnabled', false);
+    set('enableOverwriteOutput', false);
+    set('autoExportExtraStreams', false);
+    store.set('cutDirectExportDefaults', true);
   }
 
   // const configVersion: number = store.get('version');

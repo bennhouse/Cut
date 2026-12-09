@@ -1,8 +1,11 @@
-export const saveColor = 'var(--green-11)';
-export const dangerColor = 'var(--red-11)';
-export const warningColor = 'var(--orange-9)';
-export const primaryColor = 'var(--blue-9)';
-export const primaryTextColor = 'var(--blue-11)';
+// Cut: "Studio Matte" functional colours, desaturated and used only where strictly needed
+export const saveColor = 'var(--m-positive)';
+export const dangerColor = 'var(--m-danger)';
+export const warningColor = 'var(--m-caution)';
+// no blue: the old blue accents are neutral white tones. primaryColor fills primary buttons (text
+// primaryOnColor), primaryTextColor is text and symbols on the dark planes
+export const primaryColor = 'var(--m-strong)';
+export const primaryOnColor = '#121212';
+export const primaryTextColor = 'var(--m-strong)';
 export const controlsBackground = 'var(--cut-bar)';
 export const timelineBackground = 'var(--cut-timeline)';
-export const darkModeTransition = 'background .5s';

@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, DetailedHTMLProps } from 'react';
 import { forwardRef } from 'react';
 
 import styles from './Button.module.css';
-import { primaryColor, primaryTextColor } from '../colors';
+import { primaryColor, primaryOnColor } from '../colors';
 
 export type ButtonProps = DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>;
 
@@ -16,5 +16,5 @@ export default Button;
 
 // eslint-disable-next-line react/display-name
 export const DialogButton = forwardRef<HTMLButtonElement, { primary?: boolean } & ButtonProps>(({ primary, ...props }, ref) => (
-  <Button ref={ref} style={{ padding: '.5em 2em', ...(primary && { color: 'white', backgroundColor: primaryColor, borderColor: primaryTextColor }) }} {...props} />
+  <Button ref={ref} style={{ padding: '.5em 2em', ...(primary && { color: primaryOnColor, backgroundColor: primaryColor, borderColor: 'transparent' }) }} {...props} />
 ));

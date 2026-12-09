@@ -23,7 +23,7 @@ The documentation of LosslessCut applies as is: https://losslesscut.app/docs (th
 ## What changed from LosslessCut
 
 - **Window**: a macOS window: the top bar is the title bar, beside the traffic lights, and moves the window.
-- **Colours**: the system blue as accent (LosslessCut: cyan), macOS greys for bars, panels and the timeline, light and dark mode following the system by default (Settings › theme still switches it).
+- **Colours**: "Studio Matte", the suite's look for professional apps: always dark, opaque neutral greys for bars, panels and the timeline, white text, no system blue (LosslessCut: cyan accents, light and dark themes).
 - **Font**: the system font (SF Pro) instead of Open Sans, a little smaller, as in native apps.
 - **Icons**: one consistent outline set (Lucide, close to the macOS symbols) instead of a mix of Font Awesome, Ionicons and Material icons; same meaning in the same places (`src/renderer/src/icons.ts` maps each one).
 - **Controls**: macOS-style buttons and pop-up menus (rounded, hairline border, up/down chevrons), rounded segment buttons, a thin rounded drop area.

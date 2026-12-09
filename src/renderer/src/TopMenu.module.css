@@ -1,17 +1,42 @@
-.wrapper {
-  /* Cut: this bar is the window's title bar: it moves the window, its controls don't */
+/* Cut: the top bar (Studio Matte §5): no title bar, 40 pt high on the window plane, a 1 pt line below.
+   The traffic lights take 94 pt on the left (main/index.ts places their centre 20 pt from the top); the
+   file name in 14 semibold; round 30 pt symbol buttons (14 pt symbols), 4 pt apart, on the same row */
+.toolbar {
+  /* this bar is the window's title bar: it moves the window, its controls don't */
   -webkit-app-region: drag;
-  border-bottom: 1px solid var(--cut-hairline);
+  height: var(--s-toolbar-height);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 6px;
+  background: var(--s-window);
+  box-shadow: inset 0 -1px 0 var(--m-line);
+  color: var(--s-tone);
+  position: relative;
+  z-index: 1;
 }
 
-.wrapper button, .wrapper select, .wrapper input, .wrapper [role="button"] {
+.toolbar button, .toolbar select, .toolbar [role="button"] {
   -webkit-app-region: no-drag;
 }
 
-.wrapper button {
-  padding: .3em .55em;
+.title {
+  color: var(--s-tone);
+  max-width: 50%;
 }
 
-.wrapper select {
-  padding: .3em 1.4em .3em .5em;
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.buttons :global(.s-icon-button) {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  border-radius: 15px;
 }

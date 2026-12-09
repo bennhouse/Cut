@@ -91,11 +91,11 @@ export default function SettingsWindow() {
     requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('window-painted')));
   }, []);
 
-  const baseColorStyle = useMemo<CSSProperties>(() => ({ color: 'var(--gray-12)', background: 'var(--cut-panel)', colorScheme: darkMode ? 'only dark' : 'only light' }), [darkMode]);
+  const baseColorStyle = useMemo<CSSProperties>(() => ({ color: 'var(--s-label)', background: 'var(--s-window)', colorScheme: darkMode ? 'only dark' : 'only light' }), [darkMode]);
   const rootClass = [...(darkMode ? ['dark-theme'] : []), ...(prefersReducedMotion ? ['no-animations'] : [])].join(' ');
 
   return (
-    <Theme appearance={darkMode ? 'dark' : 'light'} accentColor="blue">
+    <Theme appearance={darkMode ? 'dark' : 'light'} accentColor="gray">
       <MotionConfig reducedMotion={reducedMotion}>
         <AppContext value={appContext}>
         <UserSettingsContext value={userSettingsContext}>

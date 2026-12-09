@@ -9,30 +9,18 @@ import type mimeTypes from 'mime-types';
 import type i18nextFsBackend from 'i18next-fs-backend';
 import type cueParser from 'cue-parser';
 
-import '@fontsource/open-sans/300.css';
-import '@fontsource/open-sans/300-italic.css';
-import '@fontsource/open-sans/400.css';
-import '@fontsource/open-sans/400-italic.css';
-import '@fontsource/open-sans/500.css';
-import '@fontsource/open-sans/500-italic.css';
-import '@fontsource/open-sans/600.css';
-import '@fontsource/open-sans/600-italic.css';
-import '@fontsource/open-sans/700.css';
-import '@fontsource/open-sans/700-italic.css';
-import '@fontsource/open-sans/800.css';
-import '@fontsource/open-sans/800-italic.css';
-
 import '@radix-ui/themes/styles.css';
 
 import type { KeyboardLayoutMap } from './types';
 import App from './App';
 import SettingsWindow from './SettingsWindow';
 import ErrorBoundary from './ErrorBoundary';
-import './i18n';
+import { i18nReady } from './i18n';
 
 import type { RemoteApiLegacy } from '../../main';
 
 import './main.css';
+import './suite.css';
 import './swal2.scss';
 
 
@@ -76,7 +64,9 @@ console.log('Version', app.getVersion());
 
 const container = document.getElementById('root')!;
 const root = createRoot(container);
-root.render(
+// translations are read from disk in a few ms; render only once they are there (see i18n.ts)
+// eslint-disable-next-line unicorn/prefer-top-level-await
+i18nReady.catch((err: unknown) => console.error('i18n', err)).finally(() => root.render(
   <StrictMode>
     <ErrorBoundary>
       <Suspense fallback={<div />}>
@@ -84,4 +74,4 @@ root.render(
       </Suspense>
     </ErrorBoundary>
   </StrictMode>,
-);
+));

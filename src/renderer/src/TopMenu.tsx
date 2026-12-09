@@ -1,142 +1,81 @@
-import type { CSSProperties, ReactNode } from 'react';
-import { memo, useCallback, useEffect, useRef } from 'react';
-import { FaFilter, FaList, FaLock, FaUnlock, IoIosSettings } from './icons';
+import type { MouseEvent } from 'react';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import Button from './components/Button';
 
-import ExportModeButton from './components/ExportModeButton';
-
+import { SfCamera, SfPlus, SfShare, SfSidebarRight, SfTracks } from './icons';
 import { withBlur, isMac } from './util';
-import { primaryTextColor, controlsBackground, darkModeTransition } from './colors';
-import useUserSettings from './hooks/useUserSettings';
 import useActionTitle from './hooks/useActionTitle';
 import styles from './TopMenu.module.css';
-import OutDirSelector from './components/OutDirSelector';
+import { basename } from './util/path';
 
 
-const { stat } = window.require('node:fs/promises');
-const { webUtils } = window.require('electron');
-
-const outFmtStyle = {};
-const exportModeStyle = {};
-
+// Cut: the window's top bar (Studio Matte §5): the title (the open file, or "Cut") on the left, no app
+// icon inside the app, borderless SF Symbol buttons on the right. Output folder,
+// format, export mode and proxy are in the status bar (StatusBar.tsx); Settings is in the Cut menu (⌘,).
 function TopMenu({
   filePath,
-  fileFormat,
-  changeEnabledStreamsFilter,
-  applyEnabledStreamsFilter,
-  enabledStreamsFilter,
-  renderOutFmt,
+  hasVideo,
   numStreamsToCopy,
   numStreamsTotal,
   setStreamsSelectorShown,
-  toggleSettings,
-  selectedSegments,
-  isCustomFormatSelected,
+  openFilesDialog,
+  captureSnapshot,
+  showRightBar,
+  toggleSegmentsList,
+  onExportPress,
+  onExportWithOptionsPress,
 }: {
   filePath: string | undefined,
-  fileFormat: string | undefined,
-  changeEnabledStreamsFilter: () => void,
-  applyEnabledStreamsFilter: () => void,
-  enabledStreamsFilter: string | undefined,
-  renderOutFmt: (style: CSSProperties) => ReactNode,
+  hasVideo: boolean,
   numStreamsToCopy: number,
   numStreamsTotal: number,
   setStreamsSelectorShown: (v: boolean) => void,
-  toggleSettings: () => void,
-  selectedSegments: unknown[],
-  isCustomFormatSelected: boolean,
+  openFilesDialog: () => void,
+  captureSnapshot: () => void,
+  showRightBar: boolean,
+  toggleSegmentsList: () => void,
+  onExportPress: () => void,
+  onExportWithOptionsPress: () => void,
 }) {
   const { t } = useTranslation();
-  const { customOutDir, setCustomOutDir, simpleMode, outFormatLocked, setOutFormatLocked } = useUserSettings();
   const actionTitle = useActionTitle();
-  const workingDirButtonRef = useRef<HTMLButtonElement>(null);
+  const isFileOpened = filePath != null;
 
-
-  const onOutFormatLockedClick = useCallback(() => setOutFormatLocked((v) => (v ? undefined : fileFormat)), [fileFormat, setOutFormatLocked]);
-
-  const showClearWorkingDirButton = Boolean(customOutDir);
-
-  function renderFormatLock() {
-    const Icon = outFormatLocked ? FaLock : FaUnlock;
-    return (
-      <Button style={{ marginRight: '.7em' }}>
-        <Icon onClick={onOutFormatLockedClick} title={t('Lock/unlock output format')} style={{ fontSize: '.8em', color: outFormatLocked ? primaryTextColor : undefined }} />
-      </Button>
-    );
-  }
-
-  // Convenience for drag and drop: https://github.com/mifi/lossless-cut/issues/2147
-  useEffect(() => {
-    async function onDrop(ev: DragEvent) {
-      ev.preventDefault();
-      if (!ev.dataTransfer) return;
-      const paths = [...ev.dataTransfer.files].map((f) => webUtils.getPathForFile(f));
-      const [firstPath] = paths;
-      if (paths.length === 1 && firstPath && (await stat(firstPath)).isDirectory()) {
-        setCustomOutDir(firstPath);
-      }
-    }
-    const element = workingDirButtonRef.current;
-    element?.addEventListener('drop', onDrop);
-    return () => element?.removeEventListener('drop', onDrop);
-  }, [setCustomOutDir]);
+  // ⌥-click: export with the options sheet
+  const onExportClick = withBlur((e: MouseEvent<HTMLButtonElement>) => {
+    if (e.altKey) onExportWithOptionsPress();
+    else onExportPress();
+  });
 
   return (
-    <div
-      className={`no-user-select ${styles['wrapper']}`}
-      style={{ background: controlsBackground, transition: darkModeTransition, display: 'flex', alignItems: 'center', padding: '.45em .6em', paddingLeft: isMac ? 84 : '.6em', minHeight: 40, boxSizing: 'border-box', gap: '.4em', justifyContent: 'space-between', flexWrap: 'wrap' }}
-    >
-      {filePath && (
-        <>
-          <Button onClick={withBlur(() => setStreamsSelectorShown(true))}>
-            <FaList style={{ fontSize: '.7em', marginRight: '.5em' }} />
-            {t('Tracks')} ({numStreamsToCopy}/{numStreamsTotal})
-          </Button>
-
-          {enabledStreamsFilter != null && (
-            <Button
-              onClick={withBlur(() => applyEnabledStreamsFilter())}
-              title={actionTitle(t('Toggle tracks using current filter'), 'toggleStripCurrentFilter')}
-            >
-              <FaFilter
-                style={{ fontSize: '.8em', verticalAlign: 'middle' }}
-              />
-            </Button>
-          )}
-
-          <Button
-            onClick={changeEnabledStreamsFilter}
-          >
-            {enabledStreamsFilter == null && <FaFilter style={{ fontSize: '.7em', marginRight: '.4em' }} />}
-            {t('Filter tracks')}
-          </Button>
-        </>
-      )}
+    <div className={`no-user-select ${styles['toolbar']}`} style={{ paddingLeft: isMac ? 94 : 14 }}>
+      <div className={`s-title s-line ${styles['title']}`} title={filePath}>
+        {isFileOpened ? basename(filePath) : 'Cut'}
+      </div>
 
       <div style={{ flexGrow: 1 }} />
 
-      <OutDirSelector>
-        <Button
-          ref={workingDirButtonRef}
-          title={customOutDir}
-          style={{ paddingLeft: showClearWorkingDirButton ? '.4em' : undefined }}
-        >
-          {t(customOutDir ? 'Working dir set' : 'Working dir unset')}
-        </Button>
-      </OutDirSelector>
+      <div className={styles['buttons']}>
+        <button type="button" className="s-icon-button" onClick={withBlur(openFilesDialog)} title={actionTitle(t('Open'), 'openFilesDialog')} aria-label={t('Open')}>
+          <SfPlus size="var(--s-symbol-toolbar)" />
+        </button>
 
-      {renderOutFmt(outFmtStyle)}
+        <button type="button" className="s-icon-button" disabled={!isFileOpened} onClick={withBlur(() => setStreamsSelectorShown(true))} title={`${actionTitle(t('Tracks'), 'toggleStreamsSelector')} (${numStreamsToCopy}/${numStreamsTotal})`} aria-label={t('Tracks')}>
+          <SfTracks size="var(--s-symbol-toolbar)" />
+        </button>
 
-      {!simpleMode && (isCustomFormatSelected || outFormatLocked) && renderFormatLock()}
+        <button type="button" className="s-icon-button" disabled={!isFileOpened || !hasVideo} onClick={withBlur(captureSnapshot)} title={actionTitle(t('Capture frame'), 'captureSnapshot')} aria-label={t('Capture frame')}>
+          <SfCamera size="var(--s-symbol-toolbar)" />
+        </button>
 
-      {filePath && (
-        <ExportModeButton selectedSegments={selectedSegments} style={exportModeStyle} />
-      )}
+        <button type="button" className="s-icon-button" disabled={!isFileOpened} onClick={withBlur(toggleSegmentsList)} title={actionTitle(t(showRightBar ? 'Hide sidebar' : 'Show sidebar'), 'toggleSegmentsList')} aria-label={t('Segments')}>
+          <SfSidebarRight size="var(--s-symbol-toolbar)" />
+        </button>
 
-      <Button onClick={toggleSettings} title={actionTitle(t('Settings'), 'toggleSettings')}>
-        <IoIosSettings style={{ fontSize: '1em', verticalAlign: 'bottom' }} />
-      </Button>
+        <button type="button" className="s-icon-button" disabled={!isFileOpened} onClick={onExportClick} title={`${actionTitle(t('Export'), 'export')}. ${t('Option-click: export with options')}`} aria-label={t('Export')}>
+          <SfShare size="var(--s-symbol-toolbar)" />
+        </button>
+      </div>
     </div>
   );
 }

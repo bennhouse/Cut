@@ -27,6 +27,8 @@ export default defineConfig({
     build: {
       target: 'chrome156',
       sourcemap: true,
+      // Cut: a minified bundle is ~2.5× smaller to read and compile at every start
+      minify: 'esbuild',
       chunkSizeWarningLimit: 3e6,
     },
     server: {

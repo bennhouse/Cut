@@ -8,7 +8,7 @@ import Select from './Select';
 import type { ExportMode } from '../types';
 
 
-function ExportModeButton({ selectedSegments, style }: { selectedSegments: unknown[], style?: CSSProperties }) {
+function ExportModeButton({ selectedSegments, style, plain }: { selectedSegments: unknown[], style?: CSSProperties, plain?: boolean }) {
   const { t } = useTranslation();
 
   const { effectiveExportMode, setAutoMerge, setAutoDeleteMergedSegments, setSegmentsToChaptersOnly } = useUserSettings();
@@ -50,22 +50,25 @@ function ExportModeButton({ selectedSegments, style }: { selectedSegments: unkno
     'segments_to_chapters' as const,
   ], [effectiveExportMode, selectedSegments.length]);
 
+  const titles = {
+    segments_to_chapters: t('Segments to chapters'),
+    merge: t('Merge cuts'),
+    'merge+separate': t('Merge & Separate'),
+    separate: t('Separate files'),
+  };
+
   return (
     <Select
       style={style}
+      plain={plain}
+      label={plain ? titles[effectiveExportMode] : undefined}
+      title={t('Export mode')}
       value={effectiveExportMode}
       onChange={withBlur((e) => onChange(e.target.value as ExportMode))}
     >
       <option key="disabled" value="" disabled>{t('Export mode')}</option>
 
       {selectableModes.map((mode) => {
-        const titles = {
-          segments_to_chapters: t('Segments to chapters'),
-          merge: t('Merge cuts'),
-          'merge+separate': t('Merge & Separate'),
-          separate: t('Separate files'),
-        };
-
         const title = titles[mode];
 
         return (

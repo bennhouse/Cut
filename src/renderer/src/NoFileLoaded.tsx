@@ -1,67 +1,44 @@
 import { memo, useState } from 'react';
-import type { MotionStyle } from 'motion/react';
-import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 
 import type { StateSegment } from './types';
+import { SfScissors } from './icons';
 import type { KeyBinding } from '../../common/types';
-import mainApi from './mainApi';
 
 
-const dropzoneStyle: MotionStyle = {
-  position: 'absolute',
-  left: 0,
-  right: 0,
-  top: 0,
-  bottom: 0,
-  color: 'var(--gray-12)',
-  margin: '1.4em',
-  display: 'flex',
-  flexDirection: 'column',
-  justifyContent: 'center',
-  alignItems: 'center',
-  gap: '.35em',
-  whiteSpace: 'nowrap',
-  // Cut: a thin rounded dashed outline, as a macOS drop area
-  borderWidth: 2,
-  borderStyle: 'dashed',
-  borderRadius: 14,
-  borderColor: 'var(--gray-6)',
-  background: 'var(--gray-a2)',
-};
-
-function NoFileLoaded({ mifiLink, onClick, darkMode }: {
-  mifiLink: unknown,
-  currentCutSeg: StateSegment | undefined,
+// Cut: the empty window (Studio Matte §10): the work area on the page plane and one drop zone, a light
+// inset (white 3 %) with a continuous 1 pt line, corners 10; an SF Symbol (never the app's icon), a title,
+// one short quiet line and two buttons. The whole window accepts dropped files (App.tsx).
+function NoFileLoaded({ onClick, onOpenFolderClick }: {
+  mifiLink?: unknown,
+  currentCutSeg?: StateSegment | undefined,
   onClick: () => void,
+  onOpenFolderClick: () => void,
   darkMode?: boolean,
-  keyBindingByAction: Record<string, KeyBinding>,
+  keyBindingByAction?: Record<string, KeyBinding>,
 }) {
   const { t } = useTranslation();
   const [dragging, setDragging] = useState(false);
 
-
   return (
-    <motion.div
+    <div
       className="no-user-select"
-      style={dropzoneStyle}
-      animate={{ borderColor: dragging ? 'var(--blue-9)' : 'var(--gray-6)' }}
+      style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--m-page)', padding: 24 }}
       onDragOver={() => setDragging(true)}
       onDragLeave={() => setDragging(false)}
-      role="button"
-      onClick={onClick}
+      onDrop={() => setDragging(false)}
     >
-      <div style={{ fontSize: '1.6em', fontWeight: 600, letterSpacing: '.02em', textTransform: 'uppercase', color: 'var(--gray-12)', marginBottom: '.2em' }}>{t('DROP FILE(S)')}</div>
-
-      {mifiLink && typeof mifiLink === 'object' && 'loadUrl' in mifiLink && typeof mifiLink.loadUrl === 'string' && mifiLink.loadUrl ? (
-        <div style={{ position: 'relative', margin: '.3em', width: '24em', height: '8em' }}>
-          {/* eslint-disable-next-line react/iframe-missing-sandbox -- TODO fix (new rule in @mifi/lint-config) */}
-          <iframe src={`${mifiLink.loadUrl}#dark=${darkMode ? 'true' : 'false'}`} title="iframe" style={{ background: 'rgba(0,0,0,0)', border: 'none', pointerEvents: 'none', width: '100%', height: '100%', position: 'absolute', colorScheme: 'initial' }} />
-          {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus */}
-          <div style={{ width: '100%', height: '100%', position: 'absolute', cursor: 'pointer' }} title={t('Open link in browser')} role="button" onClick={(e) => { e.stopPropagation(); if ('targetUrl' in mifiLink && typeof mifiLink.targetUrl === 'string') mainApi.openExternal(mifiLink.targetUrl); }} />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '40px 48px', width: '100%', maxWidth: 460, boxSizing: 'border-box', textAlign: 'center', borderRadius: 10, background: dragging ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.03)', boxShadow: `inset 0 0 0 1px ${dragging ? 'var(--m-line-strong)' : 'var(--m-line)'}`, transition: 'background-color .1s ease-out' }}>
+        <SfScissors size={40} style={{ color: dragging ? 'var(--m-strong)' : 'var(--m-quiet)' }} />
+        <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--m-strong)' }}>{t('Open a file to cut')}</div>
+        <div style={{ fontSize: 13, color: 'var(--m-quiet)' }}>{t(dragging ? 'Drop to open it.' : 'Drop a video or audio file here, or choose one.')}</div>
+        <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
+          <button type="button" className="s-button s-prominent" onClick={onClick}>{t('Choose file')}</button>
+          <button type="button" className="s-button" onClick={onOpenFolderClick}>{t('Choose folder')}</button>
         </div>
-      ) : undefined}
-    </motion.div>
+        <div style={{ fontSize: 11, color: 'var(--m-quiet)' }}>{t('Cuts keep the original format and quality.')}</div>
+      </div>
+    </div>
   );
 }
 

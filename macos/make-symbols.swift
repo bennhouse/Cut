@@ -18,7 +18,10 @@ try? FileManager.default.removeItem(at: outDir)
 try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 
 let pointSize: CGFloat = 52   // the glyph's point size
-let box: CGFloat = 64         // the square it is centred in (so the glyph sits like a letter of 1em)
+// the square it is centred in: 80, so that wide symbols (camera, sidebar.right…) keep their natural
+// width as in SwiftUI; the renderer shows the middle 64 of it as 1em (SFSymbol.tsx), so a glyph sits
+// like a letter of 1em and wider ones overflow that box a little, as native symbols do
+let box: CGFloat = 80
 let scale: CGFloat = 2        // pixels per point
 var missing: [String] = []
 
@@ -35,6 +38,7 @@ for name in names {
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     var size = image.size
     let fit = min(1, (box - 2) / max(size.width, size.height)) // very wide symbols are shrunk to fit
+    if fit < 1 { FileHandle.standardError.write("warning: \(name) is shrunk to \(Int(fit * 100))% to fit\n".data(using: .utf8)!) }
     size = NSSize(width: size.width * fit, height: size.height * fit)
     let rect = NSRect(x: (box - size.width) / 2, y: (box - size.height) / 2, width: size.width, height: size.height)
     image.draw(in: rect)

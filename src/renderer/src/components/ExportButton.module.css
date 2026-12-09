@@ -1,14 +1,24 @@
+/* Cut: Studio Matte primary button: strong fill, #121212 text 13 medium, corners 7, pure white on hover */
 .exportButton {
   all: unset;
-  cursor: pointer;
-  color: white;
-  border-radius: .3em;
-  padding-bottom: .1em;
-  padding-left: .4em;
-  padding-right: .4em;
+  cursor: default;
+  color: #121212;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 7px;
+  height: 28px;
+  line-height: 28px;
+  padding-left: .8em;
+  padding-right: .8em;
   white-space: nowrap;
+  transition: background-color .12s ease-out;
 }
 
-.exportButton:focus {
-  outline: .1em solid white;
+.exportButton:hover {
+  background-color: #ffffff !important;
+}
+
+.exportButton:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, .18);
+  outline-offset: 1px;
 }
