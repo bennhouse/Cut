@@ -1,6 +1,6 @@
 # Cut changelog
 
-## Unreleased
+## 3.70.3
 
 - "Studio Matte" look, as in the rest of the suite: one dark, opaque theme of neutral greys (window 0.09, work area 0.12, wells 0.06), white 9 % lines, white text in three tones, no system blue anywhere.
 - 40 pt top bar with the file name in 14 semibold and round 30 pt symbol buttons; no app icon inside the app.
