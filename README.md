@@ -2,9 +2,11 @@
 
 # Cut
 
+**Status:** Stable · part of [Selfmade Utilities](https://github.com/bennhouse)
+
 Cut trims and splits video and audio without re-encoding: open a file, mark the parts you want on the timeline, export them in seconds, at the original quality.
 
-Cut is [LosslessCut](https://github.com/mifi/lossless-cut) 3.70.2 by Mikael Finstad, restyled for macOS and the rest of the suite. Everything works as in LosslessCut, with the same layout: the player, the timeline with segments, thumbnails, keyframes and waveform, the segment list, tracks, export options, settings, keyboard shortcuts, menus, CLI and HTTP API. Only the look changed.
+Cut is [LosslessCut](https://github.com/mifi/lossless-cut) 3.70.2 by Mikael Finstad, restyled for macOS and the rest of the suite. Everything works as in LosslessCut, with the same layout: the player, the timeline with segments, thumbnails, keyframes and waveform, the segment list, tracks, export options, settings, keyboard shortcuts, menus, CLI and HTTP API. Only the look changed. Cut's own version numbers start from the LosslessCut version it is based on: Cut 3.70.2 was the first release, and later Cut releases are listed in `CHANGELOG-Cut.md`.
 
 ## Features (from LosslessCut)
 
